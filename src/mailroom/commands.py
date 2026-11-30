@@ -51,9 +51,10 @@ def main() -> None:
     elif command == "import" and len(sys.argv) > 2:
         # A file we did not write: every row goes through the Subscriber model.
         text = Path(sys.argv[2]).read_text(encoding="utf-8")
-        for line in import_report(text):
+        run_date = pick_run_date(sys.argv)
+        for line in import_report(text, run_date):
             print(line)
     else:
         print("Usage: uv run mailroom subscribers [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
-        print("       uv run mailroom import <file>")
+        print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")

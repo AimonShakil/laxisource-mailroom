@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 # The only groups a subscriber may be in. Add a name here if a new group appears.
 Group = Literal["enterprise-chro", "it-compliance", "mid-market-hr"]
@@ -15,7 +15,9 @@ class Subscriber(BaseModel):
 
     first_name: str
     last_name: str
-    email: str  # "looks like an email" comes with Lesson 14.5
+    # Our rule: only our practice addresses, name@example.com. A real-looking
+    # address at any other domain (like @example.org) is refused.
+    email: str = Field(pattern=r"^[a-z0-9.]+@example\.com$")
     group: Group
     joined_on: date
     consent: str  # "not empty" comes with Lesson 14.5
@@ -50,7 +52,12 @@ def parse_subscribers(text: str) -> list[Subscriber]:
     return subscribers
 
 
-def import_report(text: str) -> list[str]:
+def joined_after(subscriber: Subscriber, run_date: date) -> bool:
+    """Promise: True when the subscriber joined after run_date (a date in the future)."""
+    return subscriber.joined_on > run_date
+
+
+def import_report(text: str, run_date: date) -> list[str]:
     """Promise: one line per non-blank row, "accepted: ..." or "rejected: ... - reason"."""
     lines = text.strip().split("\n")
     report: list[str] = []
@@ -60,7 +67,13 @@ def import_report(text: str) -> list[str]:
             name = row.get("first_name", "") + " " + row.get("last_name", "")
             try:
                 subscriber = Subscriber.model_validate(row)
-                report.append("accepted: " + subscriber.first_name + " " + subscriber.last_name)
+                # The model sees one row at a time; the run date is not in the row,
+                # so this rule is our own code, after the model.
+                if joined_after(subscriber, run_date):
+                    reason = " - joined_on: after the run date " + run_date.isoformat()
+                    report.append("rejected: " + name + reason)
+                else:
+                    report.append("accepted: " + name)
             except ValidationError as error:
                 reasons = ""
                 separator = " - "  # before the first reason; "; " between the others
