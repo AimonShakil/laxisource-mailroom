@@ -64,6 +64,13 @@ def test_joining_exactly_30_days_before_run_date_counts() -> None:
     assert count_joined_since(text, run_date, 30) == 1
 
 
+def test_run_date_given_as_text_is_turned_into_a_date_first() -> None:
+    leads = read_leads(LEADS_PATH)
+    run_date_text = "2026-11-20"
+    run_date = date.fromisoformat(run_date_text)  # check the text once, where it comes in
+    assert count_joined_since(leads, run_date, 30) == 7  # Claude's case
+
+
 def test_next_send_is_first_monday_of_next_month() -> None:
     assert next_send(date.fromisoformat("2026-11-20")) == date.fromisoformat("2026-12-07")
 
