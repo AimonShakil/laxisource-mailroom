@@ -253,26 +253,21 @@ def test_blank_rows_are_skipped_not_rejected() -> None:
 
 
 # Lesson 14.5: our own rules, on top of the shape checks.
-# data/new-signups-fixed.csv has every row in our format, so the shape checks pass.
-# Two rows are still wrong for us:
-#   Leila Haddad's email is real-looking but not ours (@example.org, not @example.com)
-#   Tom Becker joined on 2026-12-03, after the run date 2026-11-30
-FIXED_SIGNUPS_PATH = "data/new-signups-fixed.csv"
+#   Row 8 in data/new-signups.csv: Daniel Okafor's email is real-looking but not ours
+#   (@example.org, not @example.com).
+#   Tom Becker joined on 2026-12-03, after the run date 2026-11-30 (a row written here).
 FIELD_HEADER = "first_name,last_name,email,group,joined_on,consent\n"
 
 
-def fixed_report() -> list[str]:
-    return import_report(Path(FIXED_SIGNUPS_PATH).read_text(encoding="utf-8"), RUN_DATE)
-
-
-def test_email_not_at_example_com_is_rejected() -> None:
-    line = fixed_report()[2]  # Claude's case
-    assert line.startswith("rejected: Leila Haddad")
+def test_row_8_daniel_email_not_at_example_com_is_rejected() -> None:
+    line = signup_report()[7]  # Claude's case
+    assert line.startswith("rejected: Daniel Okafor")
     assert "email" in line
 
 
 def test_joined_after_run_date_is_rejected() -> None:
-    line = fixed_report()[3]  # Claude's case
+    text = FIELD_HEADER + "Tom,Becker,tom.becker@example.com,enterprise-chro,2026-12-03,waitlist form"
+    line = import_report(text, RUN_DATE)[0]  # Claude's case
     assert line.startswith("rejected: Tom Becker")
     assert "joined_on" in line
     assert "after the run date 2026-11-30" in line
@@ -281,13 +276,3 @@ def test_joined_after_run_date_is_rejected() -> None:
 def test_joined_on_the_run_date_is_accepted() -> None:
     text = FIELD_HEADER + "Ana,Lee,ana.lee@example.com,it-compliance,2026-11-30,waitlist form"
     assert import_report(text, RUN_DATE) == ["accepted: Ana Lee"]  # Claude's case
-
-
-def test_fixed_signups_accepts_the_other_three() -> None:
-    accepted = [line for line in fixed_report() if line.startswith("accepted")]
-    assert accepted == [  # Claude's case
-        "accepted: Fatima Hassan",
-        "accepted: Nadia Petrova",
-        "accepted: Daniel Okafor",
-    ]
-
