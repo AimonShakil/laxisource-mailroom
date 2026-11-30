@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
@@ -9,12 +10,14 @@ from mailroom.subscribers import (
     count_emails,
     count_group,
     count_joined_since,
+    import_report,
     list_subscribers,
     read_subscribers,
     subscriber_summary,
 )
 
 LEADS_PATH = "data/subscribers.csv"
+SIGNUPS_PATH = "data/new-signups.csv"
 RUN_ARGS = ["mailroom.py", "next-send", "--run-date", "2026-11-20"]
 
 
@@ -60,7 +63,14 @@ def test_7_joined_in_the_30_days_up_to_2026_11_20() -> None:
 
 
 def test_joining_exactly_30_days_before_run_date_counts() -> None:
-    subscriber = Subscriber("A", "B", "a@example.com", "x", date.fromisoformat("2026-10-21"), "form")
+    subscriber = Subscriber(
+        first_name="A",
+        last_name="B",
+        email="a@example.com",
+        group="it-compliance",
+        joined_on=date.fromisoformat("2026-10-21"),
+        consent="form",
+    )
     run_date = date.fromisoformat("2026-11-20")
     assert count_joined_since([subscriber], run_date, 30) == 1
 
@@ -172,3 +182,70 @@ def test_personalize_puts_the_name_and_leaves_unsubscribe_url() -> None:
     assert "Hi Fatima," in text
     assert "{{first_name}}" not in text
     assert "{{unsubscribe_url}}" in text
+
+
+# import_report: every new sign-up row goes through the Subscriber model.
+# Aimon's predictions (notes/predictions.md): all 8 rejected, date format is wrong.
+
+
+def signup_report() -> list[str]:
+    return import_report(Path(SIGNUPS_PATH).read_text(encoding="utf-8"))
+
+
+def test_new_signups_accepts_no_rows() -> None:
+    report = signup_report()
+    accepted = [line for line in report if line.startswith("accepted")]
+    assert len(accepted) == 0
+
+
+def test_row_1_fatima_is_rejected_for_date_and_group() -> None:
+    line = signup_report()[0]
+    assert line.startswith("rejected: Fatima Hassan")
+    assert "joined_on" in line
+    assert "group" in line
+
+
+def test_row_2_sofia_is_rejected_for_date() -> None:
+    line = signup_report()[1]
+    assert line.startswith("rejected: Sofia Martins")
+    assert "joined_on" in line
+
+
+def test_row_3_nadia_is_rejected_for_date() -> None:
+    line = signup_report()[2]
+    assert line.startswith("rejected: Nadia Petrova")
+    assert "joined_on" in line
+
+
+def test_row_4_amara_is_rejected_for_date() -> None:
+    line = signup_report()[3]
+    assert line.startswith("rejected: Amara Diallo")
+    assert "joined_on" in line
+
+
+def test_row_5_tom_is_rejected_for_date() -> None:
+    line = signup_report()[4]
+    assert line.startswith("rejected: Tom Becker")
+    assert "joined_on" in line
+
+
+def test_row_6_priya_is_rejected_for_date() -> None:
+    line = signup_report()[5]
+    assert line.startswith("rejected: Priya Raman")
+    assert "joined_on" in line
+
+
+def test_row_7_ravi_is_rejected_for_date() -> None:
+    line = signup_report()[6]
+    assert line.startswith("rejected: Ravi Menon")
+    assert "joined_on" in line
+
+
+def test_row_8_daniel_is_rejected_for_date() -> None:
+    line = signup_report()[7]
+    assert line.startswith("rejected: Daniel Okafor")
+    assert "joined_on" in line
+
+
+def test_blank_rows_are_skipped_not_rejected() -> None:
+    assert len(signup_report()) == 8  # Claude's case

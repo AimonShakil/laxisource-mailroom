@@ -1,18 +1,43 @@
-from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ValidationError
+
+# The only groups a subscriber may be in. Add a name here if a new group appears.
+Group = Literal["enterprise-chro", "it-compliance", "mid-market-hr"]
+
+FIELDS: list[str] = ["first_name", "last_name", "email", "group", "joined_on", "consent"]
 
 
-@dataclass(frozen=True)
-class Subscriber:
-    """One row of data/subscribers.csv."""
+class Subscriber(BaseModel):
+    """One subscriber. The fields are the rules every row must follow."""
 
     first_name: str
     last_name: str
-    email: str
-    group: str
+    email: str  # "looks like an email" comes with Lesson 14.5
+    group: Group
     joined_on: date
-    consent: str
+    consent: str  # "not empty" comes with Lesson 14.5
+
+
+def row_to_dict(line: str) -> dict[str, str]:
+    """Promise: one CSV line as {field name: raw text}, nothing checked yet."""
+    parts = line.strip().split(",")
+    row: dict[str, str] = {}
+    i = 0
+    while i < len(FIELDS) and i < len(parts):
+        row[FIELDS[i]] = parts[i]
+        i += 1
+    return row
+
+
+def is_blank_row(line: str) -> bool:
+    """Promise: True when every field on the line is empty (like ",,,,,")."""
+    for part in line.strip().split(","):
+        if part != "":
+            return False
+    return True
 
 
 def parse_subscribers(text: str) -> list[Subscriber]:
@@ -20,19 +45,31 @@ def parse_subscribers(text: str) -> list[Subscriber]:
     lines = text.strip().split("\n")
     subscribers: list[Subscriber] = []
     for line in lines[1:]:  # skip the header line
-        parts = line.strip().split(",")
-        # The raw text is checked once, here, where it enters the program.
-        subscribers.append(
-            Subscriber(
-                first_name=parts[0],
-                last_name=parts[1],
-                email=parts[2],
-                group=parts[3],
-                joined_on=date.fromisoformat(parts[4]),
-                consent=parts[5],
-            )
-        )
+        # The raw text goes through the model once, here, where it enters the program.
+        subscribers.append(Subscriber.model_validate(row_to_dict(line)))
     return subscribers
+
+
+def import_report(text: str) -> list[str]:
+    """Promise: one line per non-blank row, "accepted: ..." or "rejected: ... - reason"."""
+    lines = text.strip().split("\n")
+    report: list[str] = []
+    for line in lines[1:]:  # skip the header line
+        if not is_blank_row(line):
+            row = row_to_dict(line)
+            name = row.get("first_name", "") + " " + row.get("last_name", "")
+            try:
+                subscriber = Subscriber.model_validate(row)
+                report.append("accepted: " + subscriber.first_name + " " + subscriber.last_name)
+            except ValidationError as error:
+                reasons = ""
+                separator = " - "  # before the first reason; "; " between the others
+                for problem in error.errors():
+                    field = str(problem["loc"][0])
+                    reasons += separator + field + ": " + problem["msg"]
+                    separator = "; "
+                report.append("rejected: " + name + reasons)
+    return report
 
 
 def read_subscribers(path: str) -> list[Subscriber]:
@@ -59,7 +96,7 @@ def list_subscribers(subscribers: list[Subscriber]) -> list[str]:
     return [s.first_name + " " + s.last_name + " <" + s.email + ">" for s in subscribers]
 
 
-# The groups we send to. Add a name here if a new group appears in the CSV.
+# The groups we send to, in the order the summary shows them (same names as Group).
 GROUPS: list[str] = ["enterprise-chro", "it-compliance", "mid-market-hr"]
 
 

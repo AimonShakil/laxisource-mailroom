@@ -7,7 +7,9 @@ authors = [
     { name = "Aimon Shakeel", email = "aimon.ipas@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+]
 
 # `uv run mailroom` calls main() in src/mailroom/commands.py
 [project.scripts]
