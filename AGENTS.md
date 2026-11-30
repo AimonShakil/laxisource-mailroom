@@ -117,7 +117,8 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── __init__.py               # marks the folder as a package (empty)
 │       ├── subscribers.py            # read the CSV, count, list, summary, joined since
 │       ├── dates.py                  # next_send: first Monday of next month
-│       ├── checks.py                 # check_subject and the email-rule limits
+│       ├── checks.py                 # one check per email rule (check_subject so far)
+│       ├── issue.py                  # check_issue: a whole newsletter issue against every rule
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
@@ -156,7 +157,7 @@ Before saying any change is done, all three checks must pass:
   `date.today()`, and only when `--run-date` was not given.
 - Keep functions small and pure where possible.
 - **One module per job** in `src/mailroom/`: subscribers, dates, checks,
-  commands. New code goes in the module whose job it is; a new job gets a
+  issue (the newsletter issue), commands. New code goes in the module whose job it is; a new job gets a
   new module.
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.

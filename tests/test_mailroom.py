@@ -3,6 +3,7 @@ from datetime import date
 from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
+from mailroom.issue import check_issue
 from mailroom.subscribers import (
     count_emails,
     count_group,
@@ -129,3 +130,20 @@ def test_empty_file_is_one_problem_missing() -> None:
 
 def test_windows_line_ending_does_not_count_toward_length() -> None:
     assert check_subject("Subject: " + "a" * 50 + "\r\nPreview: Hi") == []
+
+
+# check_issue: every problem with a whole issue, each named for its rule.
+# Claude's cases (answers waiting for Aimon to confirm).
+
+
+def test_issue_01_has_no_problems() -> None:  # Claude's case
+    issue = read_leads("issues/issue-01.md")
+    assert check_issue(issue) == []
+
+
+def test_issue_with_empty_subject_reports_subject_empty() -> None:  # Claude's case
+    assert check_issue("Subject:\nPreview: Hi") == ["subject empty"]
+
+
+def test_issue_without_subject_reports_subject_missing() -> None:  # Claude's case
+    assert check_issue("Preview: Hi\n\nHi {{first_name}},") == ["subject missing"]
