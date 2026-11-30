@@ -260,14 +260,14 @@ FIELD_HEADER = "first_name,last_name,email,group,joined_on,consent\n"
 
 
 def test_row_8_daniel_email_not_at_example_com_is_rejected() -> None:
-    line = signup_report()[7]  # Claude's case
+    line = signup_report()[7]
     assert line.startswith("rejected: Daniel Okafor")
     assert "email" in line
 
 
 def test_joined_after_run_date_is_rejected() -> None:
     text = FIELD_HEADER + "Tom,Becker,tom.becker@example.com,enterprise-chro,2026-12-03,waitlist form"
-    line = import_report(text, RUN_DATE)[0]  # Claude's case
+    line = import_report(text, RUN_DATE)[0]
     assert line.startswith("rejected: Tom Becker")
     assert "joined_on" in line
     assert "after the run date 2026-11-30" in line
@@ -275,4 +275,4 @@ def test_joined_after_run_date_is_rejected() -> None:
 
 def test_joined_on_the_run_date_is_accepted() -> None:
     text = FIELD_HEADER + "Ana,Lee,ana.lee@example.com,it-compliance,2026-11-30,waitlist form"
-    assert import_report(text, RUN_DATE) == ["accepted: Ana Lee"]  # Claude's case
+    assert import_report(text, RUN_DATE) == ["accepted: Ana Lee"]
