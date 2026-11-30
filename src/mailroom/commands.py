@@ -2,7 +2,11 @@ import sys
 from datetime import date
 
 from mailroom.dates import next_send
-from mailroom.subscribers import count_joined_since, read_leads, subscriber_summary
+from mailroom.subscribers import (
+    count_joined_since,
+    read_subscribers,
+    subscriber_summary,
+)
 
 
 def get_option(args: list[str], name: str) -> str:
@@ -31,13 +35,13 @@ def main() -> None:
     if len(sys.argv) > 1:
         command = sys.argv[1]
     if command == "subscribers":
-        leads = read_leads("data/subscribers.csv")
-        for line in subscriber_summary(leads):
+        subscribers = read_subscribers("data/subscribers.csv")
+        for line in subscriber_summary(subscribers):
             print(line)
         since_days = get_option(sys.argv, "--since-days")
         if since_days:
             run_date = pick_run_date(sys.argv)
-            count = count_joined_since(leads, run_date, int(since_days))
+            count = count_joined_since(subscribers, run_date, int(since_days))
             print("Joined in the last " + since_days + " days: " + str(count))
     elif command == "next-send":
         run_date = pick_run_date(sys.argv)
