@@ -133,17 +133,17 @@ def test_windows_line_ending_does_not_count_toward_length() -> None:
 
 
 # check_issue: every problem with a whole issue, each named for its rule.
-# Claude's cases (answers waiting for Aimon to confirm).
+# Proposed by Claude, answers confirmed by Aimon.
 
 
-def test_issue_01_has_no_problems() -> None:  # Claude's case
+def test_issue_01_has_no_problems() -> None:
     issue = read_leads("issues/issue-01.md")
     assert check_issue(issue) == []
 
 
-def test_issue_with_empty_subject_reports_subject_empty() -> None:  # Claude's case
+def test_issue_with_empty_subject_reports_subject_empty() -> None:
     assert check_issue("Subject:\nPreview: Hi") == ["subject empty"]
 
 
-def test_issue_without_subject_reports_subject_missing() -> None:  # Claude's case
+def test_issue_without_subject_reports_subject_missing() -> None:
     assert check_issue("Preview: Hi\n\nHi {{first_name}},") == ["subject missing"]
