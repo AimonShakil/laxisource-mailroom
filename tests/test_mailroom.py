@@ -20,7 +20,7 @@ RUN_ARGS = ["mailroom.py", "next-send", "--run-date", "2026-11-20"]
 
 def test_reading_the_file_gives_subscriber_records() -> None:
     subscribers = read_subscribers(LEADS_PATH)
-    assert type(subscribers[0]) is Subscriber  # Claude's case: replaces "reading the file gives text"
+    assert type(subscribers[0]) is Subscriber  # Claude's case, confirmed by Aimon
 
 
 def test_there_are_24_emails() -> None:
@@ -158,7 +158,7 @@ def test_issue_without_subject_reports_subject_missing() -> None:
 
 
 # Issue: a newsletter issue as an object, not raw text.
-# Aimon's cases. The link answer was read from issues/issue-01.md by Claude.
+# Aimon's cases. The link answer was read from issues/issue-01.md by Claude, confirmed by Aimon.
 
 
 def test_issue_01_has_one_link() -> None:
