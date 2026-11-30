@@ -117,10 +117,10 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── src/
 │   └── mailroom/                     # the package: one module per job
 │       ├── __init__.py               # marks the folder as a package (empty)
-│       ├── subscribers.py            # read the CSV, count, list, summary, joined since
+│       ├── subscribers.py            # Subscriber dataclass; read the CSV, count, list, summary, joined since
 │       ├── dates.py                  # next_send: first Monday of next month
-│       ├── checks.py                 # one check per email rule (check_subject so far)
-│       ├── issue.py                  # check_issue: a whole newsletter issue against every rule
+│       ├── checks.py                 # one check per email rule, each takes one Issue field (check_subject so far)
+│       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
@@ -166,6 +166,10 @@ Before saying any change is done, all three checks must pass:
 - **One module per job** in `src/mailroom/`: subscribers, dates, checks,
   issue (the newsletter issue), commands. New code goes in the module whose job it is; a new job gets a
   new module.
+- **Pass `Subscriber` and `Issue` objects around, never raw rows or raw
+  text.** Raw text is turned into objects once, where it enters the program
+  (`read_subscribers`, `read_issue` / `parse_issue`); every other function
+  takes the objects (or one of their fields).
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.
 - The tests are **pytest tests** in `tests/`.
