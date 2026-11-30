@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **13.11** of
+- I am new to Python. I have completed up to **14.1** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 13.11.**
+**Covered so far: up to and including Lesson 14.1.**
 
 Update this table as new lessons are finished.
 
@@ -63,10 +63,11 @@ Update this table as new lessons are finished.
 | 13.11 | Tests first (TDG) | Write the test (the spec) first, run it and see it fail, then let the agent write code until it passes; pytest runs files named `test_*.py` and functions named `test_*` (`def test_x() -> None:` with `assert`); one test per behavior, named for the behavior it checks; `uv run pytest -v` lists each test by name |
 | extra | Running a file directly | `if __name__ == "__main__":` runs the code under it only when the file is run directly (`uv run mailroom.py`), not when another file imports it; `import sys` and `sys.argv`, the list of words typed on the command line (`["mailroom.py", "subscribers"]`); `list.append()` |
 | extra | Dates | `from datetime import date, timedelta`; `date.fromisoformat("2026-11-20")` turns text into a `date`; `day.isoformat()` turns a `date` back into text (`str(day)` gives the same); `date(2026, 12, 1)`; `.year`, `.month`; `date - timedelta(days=30)` gives a new `date`; compare dates with `>=` / `<=`; `.weekday()` is an `int`, Monday is `0`; `date.today()` (command line only) |
+| 14.1 | Modules and packages | A **module** is one `.py` file; a **package** is a folder of modules with an `__init__.py`, kept under `src/` (`src/mailroom/`); import across modules with `from mailroom.dates import next_send`; one module per job; `[project.scripts]` in `pyproject.toml` (`mailroom = "mailroom.commands:main"`) makes `uv run mailroom` call `main()` |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-writing your own `raise`, and anything later (13.12 onward): classes, dataclasses, modules beyond the basics, exceptions with
+writing your own `raise`, and anything later (14.2 onward): classes, dataclasses, exceptions with
 `try`/`except`, `with`, generators, decorators,
 async, third-party libraries, and so on.
 
@@ -111,8 +112,13 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── pyproject.toml                    # project + tool config
 ├── uv.lock                           # locked dependency versions (commit it)
 ├── .python-version                   # 3.14
-├── main.py                           # the program: main() lives here
-├── mailroom.py                       # the real logic (read leads, count)
+├── src/
+│   └── mailroom/                     # the package: one module per job
+│       ├── __init__.py               # marks the folder as a package (empty)
+│       ├── subscribers.py            # read the CSV, count, list, summary, joined since
+│       ├── dates.py                  # next_send: first Monday of next month
+│       ├── checks.py                 # check_subject and the email-rule limits
+│       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
 ├── docs/
@@ -120,17 +126,16 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── issues/
 │   └── issue-01.md                   # newsletter issues, one file each
 └── tests/
-    ├── test_main.py
-    └── test_mailroom.py              # one pytest test per behavior of mailroom.py
+    └── test_mailroom.py              # one pytest test per behavior of the package
 ```
 
 ## 6. Commands (the workbench)
 
 ```bash
-uv run main.py                    # run the program
-uv run mailroom.py subscribers    # total subscribers, then count per group
-uv run mailroom.py subscribers --since-days 30 --run-date 2026-11-20  # + how many joined recently
-uv run mailroom.py next-send --run-date 2026-11-20                    # first Monday of next month
+uv run mailroom                   # usage
+uv run mailroom subscribers       # total subscribers, then count per group
+uv run mailroom subscribers --since-days 30 --run-date 2026-11-20  # + how many joined recently
+uv run mailroom next-send --run-date 2026-11-20                    # first Monday of next month
 uv run pytest                     # tests (add -v to see each test by name)
 uv run pyright                    # type checker, strict mode
 uv run ruff check                 # linter
@@ -147,10 +152,15 @@ Before saying any change is done, all three checks must pass:
   Pyright runs in strict mode.
 - Money is stored as whole **cents** in an `int`.
 - **Never read today's date inside the logic.** Pass the run date in as a
-  parameter. Only the command line (`if __name__ == "__main__":`) may call
+  parameter. Only the commands module (`commands.py`) may call
   `date.today()`, and only when `--run-date` was not given.
 - Keep functions small and pure where possible.
-- The checks are now **pytest tests** in `tests/` (`checks.py` is gone).
+- **One module per job** in `src/mailroom/`: subscribers, dates, checks,
+  commands. New code goes in the module whose job it is; a new job gets a
+  new module.
+- **Only the commands module prints.** Every other module returns values;
+  `commands.py` decides what to show.
+- The tests are **pytest tests** in `tests/`.
   Each behavior gets its own `test_...` function, named for the behavior
   it checks. Add a new behavior by adding a new test, not a new script.
 - **I decide the test cases and their answers.** Never change an expected

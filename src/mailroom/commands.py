@@ -1,0 +1,47 @@
+import sys
+from datetime import date
+
+from mailroom.dates import next_send
+from mailroom.subscribers import count_joined_since, read_leads, subscriber_summary
+
+
+def get_option(args: list[str], name: str) -> str:
+    """Promise: the word after `name` in args, or "" if `name` is not there."""
+    i = 0
+    while i < len(args) - 1:
+        if args[i] == name:
+            return args[i + 1]
+        i += 1
+    return ""
+
+
+def pick_run_date(args: list[str]) -> date:
+    """Promise: the --run-date from args, or today if none was given."""
+    text = get_option(args, "--run-date")
+    if text:
+        return date.fromisoformat(text)
+    # The only place that reads today's date: the logic always gets it passed in.
+    return date.today()
+
+
+def main() -> None:
+    """Runs for `uv run mailroom ...` (see [project.scripts] in pyproject.toml)."""
+    # sys.argv is the list of words typed after `uv run`: [".../mailroom", "subscribers"]
+    command = ""
+    if len(sys.argv) > 1:
+        command = sys.argv[1]
+    if command == "subscribers":
+        leads = read_leads("data/subscribers.csv")
+        for line in subscriber_summary(leads):
+            print(line)
+        since_days = get_option(sys.argv, "--since-days")
+        if since_days:
+            run_date = pick_run_date(sys.argv)
+            count = count_joined_since(leads, run_date, int(since_days))
+            print("Joined in the last " + since_days + " days: " + str(count))
+    elif command == "next-send":
+        run_date = pick_run_date(sys.argv)
+        print("Next send: " + str(next_send(run_date)))
+    else:
+        print("Usage: uv run mailroom subscribers [--since-days N] [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
