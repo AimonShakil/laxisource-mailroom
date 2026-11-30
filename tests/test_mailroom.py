@@ -243,7 +243,7 @@ def test_row_7_ravi_is_rejected_for_date() -> None:
 
 
 def test_row_8_daniel_is_rejected_for_date() -> None:
-    line = signup_report()[7]  # Claude's case, confirmed by Aimon
+    line = signup_report()[7]
     assert line.startswith("rejected: Daniel Okafor")
     assert "joined_on" in line
 
