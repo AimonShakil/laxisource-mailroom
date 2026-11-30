@@ -29,4 +29,27 @@ an exact match); the date must be in our format, `YYYY-MM-DD`.
 
 ## After running (fill in later)
 
-What the model really did, and where my guess was different:
+What the model really did, and where my guess was different
+(written by Claude at Aimon's request, from `uv run mailroom import data/new-signups.csv`):
+
+| # | Name | Real result | Real reason(s) | Guess right? |
+| - | ---- | ----------- | -------------- | ------------ |
+| 1 | Fatima Hassan | rejected | group, joined_on | yes |
+| 2 | Sofia Martins | rejected | joined_on | yes |
+| 3 | Nadia Petrova | rejected | group, joined_on | half: missed group |
+| 4 | Amara Diallo | rejected | group, joined_on | half: missed group |
+| 5 | Tom Becker | rejected | joined_on | yes |
+| 6 | Priya Raman | rejected | group, joined_on | half: missed group |
+| 7 | Ravi Menon | rejected | group, joined_on | half: missed group |
+| 8 | Daniel Okafor | rejected | joined_on | yes |
+
+**Accepted: 0**, as guessed.
+
+- The date guess was right for all 8: none is `YYYY-MM-DD`.
+- The group rule ("uppercase is not an exact match") was right, but it was
+  only applied to row 1. Rows 3, 4, 6 and 7 break it too.
+- Real problems the model does **not** report yet: row 2 has an empty
+  email, row 4 has empty consent (those checks come with Lesson 14.5).
+- Row 7 is misread: `"Oct 06, 2026"` has a comma inside quotes, and
+  `.split(",")` cuts it in two, so the model sees the date as `"Oct 06`.
+  Reading quoted commas needs the `csv` module (not learned yet).
