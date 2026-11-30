@@ -150,8 +150,13 @@ Before saying any change is done, all three checks must pass:
 
 - Python **3.14** (3.12 or newer), managed with **uv**. Add packages only
   with `uv add`, never `pip install`, and only after asking.
-- **Type hints on every function signature** (parameters and return type).
-  Pyright runs in strict mode.
+- **Every function has type hints**: every parameter and the return type,
+  in `src/` and in `tests/` (test functions return `-> None`).
+- **Pyright must be clean**: `uv run pyright` in strict mode shows
+  `0 errors`. When pyright says a call does not match a hint, **fix the
+  call, not the hint** (for example, turn text into a `date` with
+  `date.fromisoformat()` before passing it). Change a hint only when
+  Aimon decides the function's contract should change.
 - Money is stored as whole **cents** in an `int`.
 - **Never read today's date inside the logic.** Pass the run date in as a
   parameter. Only the commands module (`commands.py`) may call
