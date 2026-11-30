@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **14.2** of
+- I am new to Python. I have completed up to **14.3** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 14.2.**
+**Covered so far: up to and including Lesson 14.3.**
 
 Update this table as new lessons are finished.
 
@@ -65,10 +65,11 @@ Update this table as new lessons are finished.
 | extra | Dates | `from datetime import date, timedelta`; `date.fromisoformat("2026-11-20")` turns text into a `date`; `day.isoformat()` turns a `date` back into text (`str(day)` gives the same); `date(2026, 12, 1)`; `.year`, `.month`; `date - timedelta(days=30)` gives a new `date`; compare dates with `>=` / `<=`; `.weekday()` is an `int`, Monday is `0`; `date.today()` (command line only) |
 | 14.1 | Modules and packages | A **module** is one `.py` file; a **package** is a folder of modules with an `__init__.py`, kept under `src/` (`src/mailroom/`); import across modules with `from mailroom.dates import next_send`; one module per job; `[project.scripts]` in `pyproject.toml` (`mailroom = "mailroom.commands:main"`) makes `uv run mailroom` call `main()` |
 | 14.2 | Types you write down | A **record type** is a blank form whose named boxes are **fields**, each with a type; `@dataclass` turns a class that only lists fields into a record type, `frozen=True` means it cannot be changed once made; `str | None` (text or nothing) for an optional field; a **literal type** allows only exact values; a **type guard** checks raw text once where it enters the program and returns `True`/`False`; `cast(...)` makes the checker trust a value without checking it (the run can still be wrong); the type checker checks the code before it runs, not the data from a file, so types protect only when pyright runs |
+| 14.3 | Classes and objects | A **class** is a blueprint for a kind of thing; an **object** is one thing built from it (`issue = Issue(...)`); the constructor `__init__(self, ...)` runs when an object is built and fills in its fields (`self.subject = subject`); a **method** is a function inside the class that works on the object's own data, and its first parameter is `self` (the object itself); a `_` prefix marks a name as private, for the class's own use; **composition** ("has a": one object holds another as a field) is preferred over **inheritance** ("is a kind of", `class B(A)`) |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-writing your own `raise`, and anything later (14.3 onward): classes (beyond a dataclass that only lists fields), exceptions with
+writing your own `raise`, and anything later (14.4 onward): data models and schemas, exceptions with
 `try`/`except`, `with`, generators, decorators,
 async, third-party libraries, and so on.
 
