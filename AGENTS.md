@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **14.3** of
+- I am new to Python. I have completed up to **14.4** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 14.3.**
+**Covered so far: up to and including Lesson 14.4.**
 
 Update this table as new lessons are finished.
 
@@ -66,11 +66,12 @@ Update this table as new lessons are finished.
 | 14.1 | Modules and packages | A **module** is one `.py` file; a **package** is a folder of modules with an `__init__.py`, kept under `src/` (`src/mailroom/`); import across modules with `from mailroom.dates import next_send`; one module per job; `[project.scripts]` in `pyproject.toml` (`mailroom = "mailroom.commands:main"`) makes `uv run mailroom` call `main()` |
 | 14.2 | Types you write down | A **record type** is a blank form whose named boxes are **fields**, each with a type; `@dataclass` turns a class that only lists fields into a record type, `frozen=True` means it cannot be changed once made; `str | None` (text or nothing) for an optional field; a **literal type** allows only exact values; a **type guard** checks raw text once where it enters the program and returns `True`/`False`; `cast(...)` makes the checker trust a value without checking it (the run can still be wrong); the type checker checks the code before it runs, not the data from a file, so types protect only when pyright runs |
 | 14.3 | Classes and objects | A **class** is a blueprint for a kind of thing; an **object** is one thing built from it (`issue = Issue(...)`); the constructor `__init__(self, ...)` runs when an object is built and fills in its fields (`self.subject = subject`); a **method** is a function inside the class that works on the object's own data, and its first parameter is `self` (the object itself); a `_` prefix marks a name as private, for the class's own use; **composition** ("has a": one object holds another as a field) is preferred over **inheritance** ("is a kind of", `class B(A)`) |
+| 14.4 | Data models and schemas | Code never trusts a file it did not write; a **schema** is the rules a record must follow; **Pydantic** (`from pydantic import BaseModel`) is the schema library: a **Pydantic model** is a class whose fields are the rules, so the class is both the schema and the data model; `Model.model_validate(raw)` checks one record and returns an object of the class, or refuses a bad record with a `ValidationError` that names the field and the reason; Pydantic turns text such as `"482500"` into the field's type; **validate once at the edge** (a file, a form, an API, another program), then use only what the model returns |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-writing your own `raise`, and anything later (14.4 onward): data models and schemas, exceptions with
-`try`/`except`, `with`, generators, decorators,
+writing your own `raise`, and anything later (14.5 onward): schema rules such as `Field(...)`
+limits, patterns and email types (14.5), exceptions with `try`/`except` (14.6), `with`, generators, decorators,
 async, third-party libraries, and so on.
 
 ## 3. The golden rule: teach before you use
@@ -170,6 +171,10 @@ Before saying any change is done, all three checks must pass:
   text.** Raw text is turned into objects once, where it enters the program
   (`read_subscribers`, `read_issue` / `parse_issue`); every other function
   takes the objects (or one of their fields).
+- **Data from outside goes through the model before any code uses it.**
+  Anything the program did not write itself (a CSV from marketing, a form,
+  another program) is checked by its Pydantic model at the edge; a row the
+  model refuses is reported with its reason and never reaches the logic.
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.
 - The tests are **pytest tests** in `tests/`.
