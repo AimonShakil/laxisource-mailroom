@@ -63,16 +63,19 @@ class ReadResult:
     problems: list[Problem]
 
 
+def check_header(line: str) -> None:
+    """Promise: nothing when the header line has our columns; ValueError when not."""
+    if line.strip().split(",") != FIELDS:
+        raise ValueError("The file has the wrong columns. The first line must be: " + HEADER)
+
+
 def parse_subscribers(text: str) -> ReadResult:
     """Promise: every good row as a Subscriber, and every bad field as a Problem.
 
     Wrong columns stop reading at once (ValueError): no row can be read then.
     """
     lines = text.strip().split("\n")
-    if lines[0].strip().split(",") != FIELDS:
-        raise ValueError(
-            "The file has the wrong columns. The first line must be: " + HEADER
-        )
+    check_header(lines[0])
     subscribers: list[Subscriber] = []
     problems: list[Problem] = []
     row_number = 1  # the header
@@ -98,20 +101,27 @@ def joined_after(subscriber: Subscriber, run_date: date) -> bool:
 
 
 def import_report(text: str, run_date: date) -> list[str]:
-    """Promise: one line per non-blank row, "accepted: ..." or "rejected: ... - reason"."""
+    """Promise: one line per non-blank row, "accepted: ..." or "rejected: ... (line N) - reason".
+
+    Wrong columns stop the import at once (ValueError).
+    """
     lines = text.strip().split("\n")
+    check_header(lines[0])
     report: list[str] = []
-    for line in lines[1:]:  # skip the header line
+    row_number = 1  # the header
+    for line in lines[1:]:
+        row_number += 1
         if not is_blank_row(line):
             row = row_to_dict(line)
             name = row.get("first_name", "") + " " + row.get("last_name", "")
+            where = name + " (line " + str(row_number) + ")"
             try:
                 subscriber = Subscriber.model_validate(row)
                 # The model sees one row at a time; the run date is not in the row,
                 # so this rule is our own code, after the model.
                 if joined_after(subscriber, run_date):
                     reason = " - joined_on: after the run date " + run_date.isoformat()
-                    report.append("rejected: " + name + reason)
+                    report.append("rejected: " + where + reason)
                 else:
                     report.append("accepted: " + name)
             except ValidationError as error:
@@ -121,7 +131,7 @@ def import_report(text: str, run_date: date) -> list[str]:
                     field = str(problem["loc"][0])
                     reasons += separator + field + ": " + problem["msg"]
                     separator = "; "
-                report.append("rejected: " + name + reasons)
+                report.append("rejected: " + where + reasons)
     return report
 
 

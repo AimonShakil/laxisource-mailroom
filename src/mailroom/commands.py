@@ -81,10 +81,23 @@ def main() -> None:
         print("Next send: " + str(next_send(run_date)))
     elif command == "import" and len(sys.argv) > 2:
         # A file we did not write: every row goes through the Subscriber model.
-        text = Path(sys.argv[2]).read_text(encoding="utf-8")
+        path = sys.argv[2]
         run_date = pick_run_date(sys.argv)
-        for line in import_report(text, run_date):
+        try:
+            report = import_report(Path(path).read_text(encoding="utf-8"), run_date)
+        except FileNotFoundError:
+            print("No file at " + path + ". Check the name and run again.")
+            sys.exit(2)  # the whole file cannot be used
+        except ValueError as error:
+            print(str(error) + " (in " + path + ")")
+            sys.exit(2)  # the whole file cannot be used
+        rejected = 0
+        for line in report:
             print(line)
+            if line.startswith("rejected"):
+                rejected += 1
+        if rejected > 0:
+            sys.exit(1)  # some rows are bad
     else:
         print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")

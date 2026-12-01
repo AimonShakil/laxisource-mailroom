@@ -266,3 +266,30 @@ def test_wrong_columns_stop_reading_with_a_plain_sentence() -> None:
         assert False, "wrong columns should stop reading"  # Claude's case, confirmed by Aimon
     except ValueError as error:
         assert "wrong columns" in str(error)
+
+
+# Lesson 14.6 for import: each rejected row names its line (the header is line 1).
+
+
+def test_import_rejected_row_names_its_line() -> None:
+    line = signup_report()[0]
+    assert line.startswith("rejected: Fatima Hassan (line 2) - group")  # Claude's case
+
+
+def test_import_line_numbers_follow_the_file() -> None:
+    line = signup_report()[7]
+    assert line.startswith("rejected: Daniel Okafor (line 9) - email")  # Claude's case
+
+
+def test_import_new_signups_rejects_7_rows() -> None:
+    rejected = [line for line in signup_report() if line.startswith("rejected")]
+    assert len(rejected) == 7  # Claude's case: only Nadia is accepted (Tom joins after the run date)
+
+
+def test_import_wrong_columns_stop_with_a_plain_sentence() -> None:
+    text = "name,email\nAna Lee,ana.lee@example.com"
+    try:
+        import_report(text, RUN_DATE)
+        assert False, "wrong columns should stop the import"  # Claude's case
+    except ValueError as error:
+        assert "wrong columns" in str(error)
