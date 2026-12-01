@@ -12,6 +12,7 @@ from mailroom.subscribers import (
     count_joined_since,
     import_report,
     list_subscribers,
+    parse_subscribers,
     read_subscribers,
     subscriber_summary,
 )
@@ -23,32 +24,32 @@ RUN_ARGS = ["mailroom.py", "next-send", "--run-date", "2026-11-20"]
 
 
 def test_reading_the_file_gives_subscriber_records() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert type(subscribers[0]) is Subscriber  # Claude's case, confirmed by Aimon
 
 
 def test_there_are_24_emails() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert count_emails(subscribers) == 24
 
 
 def test_it_compliance_group_has_8_rows() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert count_group(subscribers, "it-compliance") == 8
 
 
 def test_list_subscribers_gives_one_line_per_lead() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert len(list_subscribers(subscribers)) == 24
 
 
 def test_list_subscribers_skips_the_header() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert list_subscribers(subscribers)[0] == "Ayesha Khan <ayesha.khan@example.com>"
 
 
 def test_summary_shows_total_then_count_per_group() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     assert subscriber_summary(subscribers) == [
         "Total subscribers: 24",
         "enterprise-chro: 8",
@@ -58,7 +59,7 @@ def test_summary_shows_total_then_count_per_group() -> None:
 
 
 def test_7_joined_in_the_30_days_up_to_2026_11_20() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     run_date = date.fromisoformat("2026-11-20")
     assert count_joined_since(subscribers, run_date, 30) == 7
 
@@ -77,7 +78,7 @@ def test_joining_exactly_30_days_before_run_date_counts() -> None:
 
 
 def test_run_date_given_as_text_is_turned_into_a_date_first() -> None:
-    subscribers = read_subscribers(LEADS_PATH)
+    subscribers = read_subscribers(LEADS_PATH).subscribers
     run_date_text = "2026-11-20"
     run_date = date.fromisoformat(run_date_text)  # check the text once, where it comes in
     assert count_joined_since(subscribers, run_date, 30) == 7  # Claude's case, confirmed by Aimon
@@ -186,66 +187,11 @@ def test_personalize_puts_the_name_and_leaves_unsubscribe_url() -> None:
 
 
 # import_report: every new sign-up row goes through the Subscriber model.
-# Aimon's predictions (notes/predictions.md): all 8 rejected, date format is wrong.
+# (The row-by-row tests for the old file were replaced in Lesson 14.6.)
 
 
 def signup_report() -> list[str]:
     return import_report(Path(SIGNUPS_PATH).read_text(encoding="utf-8"), RUN_DATE)
-
-
-def test_new_signups_accepts_no_rows() -> None:
-    report = signup_report()
-    accepted = [line for line in report if line.startswith("accepted")]
-    assert len(accepted) == 0
-
-
-def test_row_1_fatima_is_rejected_for_date_and_group() -> None:
-    line = signup_report()[0]
-    assert line.startswith("rejected: Fatima Hassan")
-    assert "joined_on" in line
-    assert "group" in line
-
-
-def test_row_2_sofia_is_rejected_for_date() -> None:
-    line = signup_report()[1]
-    assert line.startswith("rejected: Sofia Martins")
-    assert "joined_on" in line
-
-
-def test_row_3_nadia_is_rejected_for_date() -> None:
-    line = signup_report()[2]
-    assert line.startswith("rejected: Nadia Petrova")
-    assert "joined_on" in line
-
-
-def test_row_4_amara_is_rejected_for_date() -> None:
-    line = signup_report()[3]
-    assert line.startswith("rejected: Amara Diallo")
-    assert "joined_on" in line
-
-
-def test_row_5_tom_is_rejected_for_date() -> None:
-    line = signup_report()[4]
-    assert line.startswith("rejected: Tom Becker")
-    assert "joined_on" in line
-
-
-def test_row_6_priya_is_rejected_for_date() -> None:
-    line = signup_report()[5]
-    assert line.startswith("rejected: Priya Raman")
-    assert "joined_on" in line
-
-
-def test_row_7_ravi_is_rejected_for_date() -> None:
-    line = signup_report()[6]
-    assert line.startswith("rejected: Ravi Menon")
-    assert "joined_on" in line
-
-
-def test_row_8_daniel_is_rejected_for_date() -> None:
-    line = signup_report()[7]
-    assert line.startswith("rejected: Daniel Okafor")
-    assert "joined_on" in line
 
 
 def test_blank_rows_are_skipped_not_rejected() -> None:
@@ -276,3 +222,47 @@ def test_joined_after_run_date_is_rejected() -> None:
 def test_joined_on_the_run_date_is_accepted() -> None:
     text = FIELD_HEADER + "Ana,Lee,ana.lee@example.com,it-compliance,2026-11-30,waitlist form"
     assert import_report(text, RUN_DATE) == ["accepted: Ana Lee"]  # Claude's case, confirmed by Aimon
+
+
+# Lesson 14.6: bad data is a report, not a crash.
+# read_subscribers checks the model's rules only (no run date), so Tom is good here.
+# One problem = one bad field in one row. Rows are lines in the file; the header is line 1.
+
+
+def test_new_signups_gives_2_good_subscribers() -> None:
+    assert len(read_subscribers(SIGNUPS_PATH).subscribers) == 2
+
+
+def test_new_signups_gives_6_problems() -> None:
+    assert len(read_subscribers(SIGNUPS_PATH).problems) == 6
+
+
+def test_each_problem_names_its_row_and_field() -> None:
+    problems = read_subscribers(SIGNUPS_PATH).problems
+    places = [str(problem.row) + " " + problem.field for problem in problems]
+    assert places == [  # Claude's case
+        "2 group",
+        "3 email",
+        "5 joined_on",
+        "7 joined_on",
+        "8 joined_on",
+        "9 email",
+    ]
+
+
+def test_each_problem_names_the_person() -> None:
+    problems = read_subscribers(SIGNUPS_PATH).problems
+    assert problems[0].name == "Fatima Hassan"  # Claude's case
+
+
+def test_clean_file_has_no_problems() -> None:
+    assert read_subscribers(LEADS_PATH).problems == []  # Claude's case
+
+
+def test_wrong_columns_stop_reading_with_a_plain_sentence() -> None:
+    text = "name,email\nAna Lee,ana.lee@example.com"
+    try:
+        parse_subscribers(text)
+        assert False, "wrong columns should stop reading"  # Claude's case
+    except ValueError as error:
+        assert "wrong columns" in str(error)

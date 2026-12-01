@@ -4,11 +4,14 @@ from pathlib import Path
 
 from mailroom.dates import next_send
 from mailroom.subscribers import (
+    ReadResult,
     count_joined_since,
     import_report,
     read_subscribers,
     subscriber_summary,
 )
+
+SUBSCRIBERS_PATH = "data/subscribers.csv"
 
 
 def get_option(args: list[str], name: str) -> str:
@@ -30,6 +33,27 @@ def pick_run_date(args: list[str]) -> date:
     return date.today()
 
 
+def load_subscribers(path: str) -> ReadResult | None:
+    """Promise: the file read and checked, or None after one plain sentence
+    when the whole file cannot be used (no file, wrong columns)."""
+    try:
+        return read_subscribers(path)
+    except FileNotFoundError:
+        print("No file at " + path + ". Check the name and run again.")
+    except ValueError as error:
+        print(str(error) + " (in " + path + ")")
+    return None
+
+
+def show_problems(result: ReadResult, path: str) -> None:
+    """Prints every problem with its row and field, then the count."""
+    for problem in result.problems:
+        print("line " + str(problem.row) + "  " + problem.name + "  " + problem.field + ": " + problem.message)
+    good = str(len(result.subscribers))
+    print(good + " good, " + str(len(result.problems)) + " problems in " + path)
+    print("Fix these rows and run again.")
+
+
 def main() -> None:
     """Runs for `uv run mailroom ...` (see [project.scripts] in pyproject.toml)."""
     # sys.argv is the list of words typed after `uv run`: [".../mailroom", "subscribers"]
@@ -37,7 +61,14 @@ def main() -> None:
     if len(sys.argv) > 1:
         command = sys.argv[1]
     if command == "subscribers":
-        subscribers = read_subscribers("data/subscribers.csv")
+        path = get_option(sys.argv, "--file") or SUBSCRIBERS_PATH
+        result = load_subscribers(path)
+        if result is None:
+            return  # TODO after the sys.exit lesson: exit with 2
+        if result.problems:
+            show_problems(result, path)
+            return  # TODO after the sys.exit lesson: exit with 1
+        subscribers = result.subscribers
         for line in subscriber_summary(subscribers):
             print(line)
         since_days = get_option(sys.argv, "--since-days")
@@ -55,6 +86,6 @@ def main() -> None:
         for line in import_report(text, run_date):
             print(line)
     else:
-        print("Usage: uv run mailroom subscribers [--since-days N] [--run-date YYYY-MM-DD]")
+        print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")

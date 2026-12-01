@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
@@ -7,6 +8,8 @@ from pydantic import BaseModel, Field, ValidationError
 # The only groups a subscriber may be in. Add a name here if a new group appears.
 Group = Literal["enterprise-chro", "it-compliance", "mid-market-hr"]
 
+# The header line every subscriber file must start with.
+HEADER = "first_name,last_name,email,group,joined_on,consent"
 FIELDS: list[str] = ["first_name", "last_name", "email", "group", "joined_on", "consent"]
 
 
@@ -42,14 +45,51 @@ def is_blank_row(line: str) -> bool:
     return True
 
 
-def parse_subscribers(text: str) -> list[Subscriber]:
-    """Promise: one Subscriber per row of the CSV text (header skipped)."""
+@dataclass(frozen=True)
+class Problem:
+    """One bad field in one row: where it is, whose it is, and what is wrong."""
+
+    row: int  # the line in the file; the header is line 1
+    name: str
+    field: str
+    message: str
+
+
+@dataclass(frozen=True)
+class ReadResult:
+    """What reading a file gives: the good subscribers and every problem found."""
+
+    subscribers: list[Subscriber]
+    problems: list[Problem]
+
+
+def parse_subscribers(text: str) -> ReadResult:
+    """Promise: every good row as a Subscriber, and every bad field as a Problem.
+
+    Wrong columns stop reading at once (ValueError): no row can be read then.
+    """
     lines = text.strip().split("\n")
+    if lines[0].strip().split(",") != FIELDS:
+        raise ValueError(
+            "The file has the wrong columns. The first line must be: " + HEADER
+        )
     subscribers: list[Subscriber] = []
-    for line in lines[1:]:  # skip the header line
-        # The raw text goes through the model once, here, where it enters the program.
-        subscribers.append(Subscriber.model_validate(row_to_dict(line)))
-    return subscribers
+    problems: list[Problem] = []
+    row_number = 1  # the header
+    for line in lines[1:]:
+        row_number += 1
+        if not is_blank_row(line):
+            row = row_to_dict(line)
+            name = row.get("first_name", "") + " " + row.get("last_name", "")
+            # The raw text goes through the model once, here, where it enters the program.
+            try:
+                subscribers.append(Subscriber.model_validate(row))
+            except ValidationError as error:
+                # Collect, do not stop at the first: one Problem per bad field.
+                for problem in error.errors():
+                    field = str(problem["loc"][0])
+                    problems.append(Problem(row_number, name, field, problem["msg"]))
+    return ReadResult(subscribers, problems)
 
 
 def joined_after(subscriber: Subscriber, run_date: date) -> bool:
@@ -85,8 +125,8 @@ def import_report(text: str, run_date: date) -> list[str]:
     return report
 
 
-def read_subscribers(path: str) -> list[Subscriber]:
-    """Promise: every subscriber in the CSV file at `path`."""
+def read_subscribers(path: str) -> ReadResult:
+    """Promise: the good subscribers and every problem in the CSV file at `path`."""
     return parse_subscribers(Path(path).read_text(encoding="utf-8"))
 
 

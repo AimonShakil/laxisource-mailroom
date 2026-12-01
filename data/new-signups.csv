@@ -1,12 +1,12 @@
 first_name,last_name,email,group,joined_on,consent
-Fatima,Hassan,fatima.hassan@example.com,ENTERPRISE-CHRO,18/09/2026,waitlist form
-Sofia,Martins,,enterprise-chro,09/07/2026,waitlist form
-Nadia,Petrova,nadia.petrova@example.com,MID-MARKET-HR,24/09/2026,waitlist form
-Amara,Diallo,amara.diallo@example.com,IT-COMPLIANCE,13-Oct-26,
+Fatima,Hassan,fatima.hassan@example.com,ENTERPRISE-CHRO,2026-09-18,waitlist form
+Sofia,Martins,,enterprise-chro,2026-09-07,waitlist form
+Nadia,Petrova,nadia.petrova@example.com,mid-market-hr,2026-09-24,waitlist form
+Amara,Diallo,amara.diallo@example.com,it-compliance,13-Oct-26,
 Tom,Becker,tom.becker@example.com,enterprise-chro,2026-12-03,waitlist form
-Priya,Raman,priya.raman@example.com,It-Compliance,2026.09.03,waitlist form
-Ravi,Menon,ravi.menon@example.com,IT COMPLIANCE,"Oct 06, 2026",waitlist form
-Daniel,Okafor,daniel.okafor@example.org,mid-market-hr,05.09.2026,waitlist form
+Priya,Raman,priya.raman@example.com,it-compliance,2026.09.03,waitlist form
+Ravi,Menon,ravi.menon@example.com,it-compliance,"Oct 06, 2026",waitlist form
+Daniel,Okafor,daniel.okafor@example.org,mid-market-hr,2026-09-05,waitlist form
 ,,,,,
 ,,,,,
 ,,,,,

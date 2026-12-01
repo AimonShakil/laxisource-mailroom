@@ -120,7 +120,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── src/
 │   └── mailroom/                     # the package: one module per job
 │       ├── __init__.py               # marks the folder as a package (empty)
-│       ├── subscribers.py            # Subscriber model; read the CSV, import report, count, list, summary, joined since
+│       ├── subscribers.py            # Subscriber model; read the CSV (good rows + Problems), import report, count, list, summary, joined since
 │       ├── dates.py                  # next_send: first Monday of next month
 │       ├── checks.py                 # one check per email rule, each takes one Issue field (check_subject so far)
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
@@ -140,6 +140,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ```bash
 uv run mailroom                   # usage
 uv run mailroom subscribers       # total subscribers, then count per group
+uv run mailroom subscribers --file data/new-signups.csv  # every problem with its row
 uv run mailroom subscribers --since-days 30 --run-date 2026-11-20  # + how many joined recently
 uv run mailroom next-send --run-date 2026-11-20                    # first Monday of next month
 uv run pytest                     # tests (add -v to see each test by name)
@@ -177,6 +178,13 @@ Before saying any change is done, all three checks must pass:
   Anything the program did not write itself (a CSV from marketing, a form,
   another program) is checked by its Pydantic model at the edge; a row the
   model refuses is reported with its reason and never reaches the logic.
+- **Report every problem with its row.** Reading a file never stops at the
+  first bad row: it returns the good records **and** every problem (row,
+  field, what is wrong), and the command prints them all, then a count.
+- **No traceback for a user's mistake.** A bad row, a missing file or
+  wrong columns is the user's mistake, not a bug: print one plain sentence
+  that says what is wrong and what to do next. Bad rows exit with `1`; a
+  file that cannot be used at all (no file, wrong columns) exits with `2`.
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.
 - The tests are **pytest tests** in `tests/`.
