@@ -64,10 +64,10 @@ def main() -> None:
         path = get_option(sys.argv, "--file") or SUBSCRIBERS_PATH
         result = load_subscribers(path)
         if result is None:
-            return  # TODO after the sys.exit lesson: exit with 2
+            sys.exit(2)  # the whole file cannot be used
         if result.problems:
             show_problems(result, path)
-            return  # TODO after the sys.exit lesson: exit with 1
+            sys.exit(1)  # some rows are bad
         subscribers = result.subscribers
         for line in subscriber_summary(subscribers):
             print(line)
