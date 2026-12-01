@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **14.5** of
+- I am new to Python. I have completed up to **14.6** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 14.5.**
+**Covered so far: up to and including Lesson 14.6.**
 
 Update this table as new lessons are finished.
 
@@ -68,11 +68,12 @@ Update this table as new lessons are finished.
 | 14.3 | Classes and objects | A **class** is a blueprint for a kind of thing; an **object** is one thing built from it (`issue = Issue(...)`); the constructor `__init__(self, ...)` runs when an object is built and fills in its fields (`self.subject = subject`); a **method** is a function inside the class that works on the object's own data, and its first parameter is `self` (the object itself); a `_` prefix marks a name as private, for the class's own use; **composition** ("has a": one object holds another as a field) is preferred over **inheritance** ("is a kind of", `class B(A)`) |
 | 14.4 | Data models and schemas | Code never trusts a file it did not write; a **schema** is the rules a record must follow; **Pydantic** (`from pydantic import BaseModel`) is the schema library: a **Pydantic model** is a class whose fields are the rules, so the class is both the schema and the data model; `Model.model_validate(raw)` checks one record and returns an object of the class, or refuses a bad record with a `ValidationError` that names the field and the reason; Pydantic turns text such as `"482500"` into the field's type; **validate once at the edge** (a file, a form, an API, another program), then use only what the model returns |
 | 14.5 | What a schema holds, and what it lets through | A schema can hold these rule kinds: a **pattern** (text of the right shape, e.g. `^INV-\d+$`), a **real date**, **one of a fixed set**, a **whole number, zero or more**, and **may be empty** (nullable); in Pydantic a rule on one field is written with `Field(...)` (`from pydantic import Field`), e.g. `email: str = Field(pattern=r"...")`; the schema **sees one record at a time**, so a value of the right shape still passes even when it is wrong for us (`48250` vs `482500`); **rules that compare a record with other data (the run date, other rows, a list we keep) are code you write after the schema** |
+| 14.6 | Errors as design | An **exception** is an error that stops the normal flow of a program; `raise` sends one, `try`/`except` catches one; **fail loudly at the edge**: refuse bad data where it enters, never let it reach the logic; **never fail silently**: an `except` block must not turn an error into a default value (`int(text)` failing and returning `0` turns a bad amount into $0.00), and a bare `except:` catching every error is the shape to question first; `pass` means "do nothing"; **collect, do not stop at the first**: the loop appends one note per problem to a list and keeps going, so one report holds every problem, each note naming the **line**, the record, the field and what is allowed (**a message says what and what next**); a count at the end (`11 valid, 4 errors`); a **failure code** (exit status): `0` means the run finished, any other number (usually `1`) means it failed; the loader reports every problem and only then stops with a failure code |
 | extra | Catching an error | `try:` runs code that might fail; `except ValueError as error:` catches only that kind of error, so the program carries on instead of stopping with a traceback; `error` holds the message (`print(error)`); without `try`/`except` the first bad value stops the whole program; with Pydantic: `except ValidationError as error:` |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-writing your own `raise`, and anything later (14.6 onward): errors as design (14.6), `with`, generators, decorators,
+`sys.exit()`, and anything later (14.7 onward): `with`, generators, decorators,
 async, third-party libraries, and so on.
 
 ## 3. The golden rule: teach before you use
