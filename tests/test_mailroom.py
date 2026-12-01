@@ -240,7 +240,7 @@ def test_new_signups_gives_6_problems() -> None:
 def test_each_problem_names_its_row_and_field() -> None:
     problems = read_subscribers(SIGNUPS_PATH).problems
     places = [str(problem.row) + " " + problem.field for problem in problems]
-    assert places == [  # Claude's case
+    assert places == [  # Claude's case, confirmed by Aimon
         "2 group",
         "3 email",
         "5 joined_on",
@@ -252,17 +252,17 @@ def test_each_problem_names_its_row_and_field() -> None:
 
 def test_each_problem_names_the_person() -> None:
     problems = read_subscribers(SIGNUPS_PATH).problems
-    assert problems[0].name == "Fatima Hassan"  # Claude's case
+    assert problems[0].name == "Fatima Hassan"  # Claude's case, confirmed by Aimon
 
 
 def test_clean_file_has_no_problems() -> None:
-    assert read_subscribers(LEADS_PATH).problems == []  # Claude's case
+    assert read_subscribers(LEADS_PATH).problems == []  # Claude's case, confirmed by Aimon
 
 
 def test_wrong_columns_stop_reading_with_a_plain_sentence() -> None:
     text = "name,email\nAna Lee,ana.lee@example.com"
     try:
         parse_subscribers(text)
-        assert False, "wrong columns should stop reading"  # Claude's case
+        assert False, "wrong columns should stop reading"  # Claude's case, confirmed by Aimon
     except ValueError as error:
         assert "wrong columns" in str(error)
