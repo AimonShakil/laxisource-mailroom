@@ -293,3 +293,17 @@ def test_import_wrong_columns_stop_with_a_plain_sentence() -> None:
         assert False, "wrong columns should stop the import"  # Claude's case, confirmed by Aimon
     except ValueError as error:
         assert "wrong columns" in str(error)
+
+
+# A bad --run-date is the user's mistake: one plain sentence, no traceback.
+
+
+def test_bad_run_date_gives_a_plain_sentence() -> None:
+    args = ["mailroom", "import", "data/new-signups.csv", "--run-date", "20-11-2026"]
+    try:
+        pick_run_date(args)
+        assert False, "a bad run date should stop the run"  # Claude's case
+    except ValueError as error:
+        assert str(error) == (
+            "The run date 20-11-2026 is not a real date. Write it as YYYY-MM-DD, for example 2026-11-20."
+        )

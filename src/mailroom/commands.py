@@ -28,9 +28,23 @@ def pick_run_date(args: list[str]) -> date:
     """Promise: the --run-date from args, or today if none was given."""
     text = get_option(args, "--run-date")
     if text:
-        return date.fromisoformat(text)
+        try:
+            return date.fromisoformat(text)
+        except ValueError:
+            raise ValueError(
+                "The run date " + text + " is not a real date. Write it as YYYY-MM-DD, for example 2026-11-20."
+            )
     # The only place that reads today's date: the logic always gets it passed in.
     return date.today()
+
+
+def run_date_or_stop(args: list[str]) -> date:
+    """Promise: the run date; a bad --run-date prints one sentence and exits with 2."""
+    try:
+        return pick_run_date(args)
+    except ValueError as error:
+        print(error)
+        sys.exit(2)  # no row can be checked without a real run date
 
 
 def load_subscribers(path: str) -> ReadResult | None:
@@ -62,6 +76,9 @@ def main() -> None:
         command = sys.argv[1]
     if command == "subscribers":
         path = get_option(sys.argv, "--file") or SUBSCRIBERS_PATH
+        since_days = get_option(sys.argv, "--since-days")
+        # Check the run date at the edge, before anything is printed.
+        run_date = run_date_or_stop(sys.argv)
         result = load_subscribers(path)
         if result is None:
             sys.exit(2)  # the whole file cannot be used
@@ -71,18 +88,16 @@ def main() -> None:
         subscribers = result.subscribers
         for line in subscriber_summary(subscribers):
             print(line)
-        since_days = get_option(sys.argv, "--since-days")
         if since_days:
-            run_date = pick_run_date(sys.argv)
             count = count_joined_since(subscribers, run_date, int(since_days))
             print("Joined in the last " + since_days + " days: " + str(count))
     elif command == "next-send":
-        run_date = pick_run_date(sys.argv)
+        run_date = run_date_or_stop(sys.argv)
         print("Next send: " + str(next_send(run_date)))
     elif command == "import" and len(sys.argv) > 2:
         # A file we did not write: every row goes through the Subscriber model.
         path = sys.argv[2]
-        run_date = pick_run_date(sys.argv)
+        run_date = run_date_or_stop(sys.argv)
         try:
             report = import_report(Path(path).read_text(encoding="utf-8"), run_date)
         except FileNotFoundError:
