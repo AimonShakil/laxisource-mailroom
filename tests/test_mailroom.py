@@ -80,7 +80,7 @@ def test_run_date_given_as_text_is_turned_into_a_date_first() -> None:
     subscribers = read_subscribers(LEADS_PATH)
     run_date_text = "2026-11-20"
     run_date = date.fromisoformat(run_date_text)  # check the text once, where it comes in
-    assert count_joined_since(subscribers, run_date, 30) == 7  # Claude's case
+    assert count_joined_since(subscribers, run_date, 30) == 7  # Claude's case, confirmed by Aimon
 
 
 def test_next_send_is_first_monday_of_next_month() -> None:
@@ -249,7 +249,7 @@ def test_row_8_daniel_is_rejected_for_date() -> None:
 
 
 def test_blank_rows_are_skipped_not_rejected() -> None:
-    assert len(signup_report()) == 8  # Claude's case
+    assert len(signup_report()) == 8  # Claude's case, confirmed by Aimon
 
 
 # Lesson 14.5: our own rules, on top of the shape checks.
