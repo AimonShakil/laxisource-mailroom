@@ -7,6 +7,7 @@ from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
+from mailroom.report import SentEmail, send_report
 from mailroom.send import (
     RETRY_WAITS,
     api_base,
@@ -528,3 +529,17 @@ def test_another_issue_gives_another_key() -> None:
 
 def test_send_headers_carry_the_idempotency_key() -> None:
     assert send_headers("issue-01/ayesha@example.com") == {"Idempotency-Key": "issue-01/ayesha@example.com"}
+
+
+# report: after a send, how many emails each group got, and any failures (from outbox/sent.json).
+
+
+def test_after_a_send_to_all_24_each_group_got_8_and_no_failures() -> None:
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    sent = [SentEmail(id="email-" + s.email, to=s.email, status=200) for s in subscribers]
+    assert send_report(sent, subscribers) == [
+        "enterprise-chro: 8",
+        "it-compliance: 8",
+        "mid-market-hr: 8",
+        "No failures.",
+    ]  # Aimon's case (8 per group, no failures); the exact wording is Claude's

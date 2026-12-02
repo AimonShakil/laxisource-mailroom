@@ -2,6 +2,7 @@
 
 import json
 import time
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -164,25 +165,49 @@ def refused_message(response: httpx.Response) -> str:
         return response.text
 
 
-def send_all(plan: list[dict[str, str]], base: str, issue: str) -> list[str]:
+@dataclass(frozen=True)
+class SendResult:
+    """What send_all hands back: a note per email that was not sent, and one record per email for sent.json."""
+
+    notes: list[str]
+    sent: list[dict[str, str | int]]  # {"id": ..., "to": ..., "status": ...}, in plan order
+
+
+def sent_record(email_id: str, to: str, status: int) -> dict[str, str | int]:
+    """Promise: one entry of sent.json: the email's id ("" when none came back), its subscriber and the status."""
+    return {"id": email_id, "to": to, "status": status}
+
+
+def sent_json(sent: list[dict[str, str | int]]) -> str:
+    """Promise: the send records as JSON text that people and programs can read."""
+    return json.dumps({"emails": sent}, indent=2)
+
+
+def send_all(plan: list[dict[str, str]], base: str, issue: str) -> SendResult:
     """Promise: every email in the plan posted to `base` with its idempotency key (from `issue` and the
-    subscriber), so running again never sends twice; one note per email that was not sent, [] if all were.
+    subscriber), so running again never sends twice; one note per email that was not sent ([] if all were)
+    and one record per email (id, subscriber, status).
     Raises httpx.ConnectError or httpx.TimeoutException when the server never answered."""
     notes: list[str] = []
+    sent: list[dict[str, str | int]] = []
     i = 0
     while i < len(plan):
         entry = plan[i]
         line = i + 1  # people count from 1, the list counts from 0
         key = idempotency_key(issue, entry["to"])  # the subscriber, not PRACTICE_TO: one key per subscriber
         response = post_email(base, email_payload(entry), key, RETRY_WAITS)
+        email_id = ""
+        status = response.status_code
         # Check the status before reading the body.
-        if response.status_code != 200:
-            reason = refused_reason(response.status_code, refused_message(response))
-            notes.append(send_note(line, entry, response.status_code, reason))
+        if status != 200:
+            reason = refused_reason(status, refused_message(response))
+            notes.append(send_note(line, entry, status, reason))
         else:
             try:
-                SentReply.model_validate(response.json())
+                email_id = SentReply.model_validate(response.json()).id
             except ValueError:
                 notes.append(send_note(line, entry, 200, "the reply had no email id: " + response.text))
+                status = 0  # sent.json must not count it as sent: there is no id to prove it
+        sent.append(sent_record(email_id, entry["to"], status))
         i += 1
-    return notes
+    return SendResult(notes, sent)

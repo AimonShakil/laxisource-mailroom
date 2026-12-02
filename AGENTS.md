@@ -229,8 +229,13 @@ Before saying any change is done, all three checks must pass:
 
 ## 8. Git workflow
 
-- Remote: public GitHub repo `AimonShakil/laxisource-mailroom`, branch
-  `main`. Do not create new repos or branches.
+- Remote: public GitHub repo `AimonShakil/laxisource-mailroom`, default
+  branch `main`. Do not create new repos.
+- **Every change goes on a branch and arrives as a pull request.** Never
+  commit straight to `main`: start each change with `git switch -c <name>`,
+  push the branch, and open a pull request with `gh pr create` that says
+  what changed, why, and how it was tested. The agent never merges a pull
+  request; Aimon reviews and merges.
 - Small commits with clear messages. Check `git status` and `git diff`
   before committing.
 - Commit and push after every step (once the three checks pass).

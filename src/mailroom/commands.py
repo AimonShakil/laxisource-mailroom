@@ -13,6 +13,7 @@ from mailroom.send import (
     issue_name,
     no_server_message,
     send_all,
+    sent_json,
     timeout_message,
     write_dry_run,
 )
@@ -27,6 +28,7 @@ from mailroom.subscribers import (
 
 SUBSCRIBERS_PATH = "data/subscribers.csv"
 PLAN_PATH = "outbox/plan.json"
+SENT_PATH = "outbox/sent.json"
 
 
 def get_option(args: list[str], name: str) -> str:
@@ -94,13 +96,18 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
     plan = build_plan(issue, subscribers)
     base = api_base(os.environ.get("RESEND_API_URL"))  # the environment is outside the program, so only commands reads it
     try:
-        notes = send_all(plan, base, issue_name(issue_path))
+        result = send_all(plan, base, issue_name(issue_path))
     except httpx.ConnectError:
         print(no_server_message(base))
         sys.exit(2)  # nothing can be sent
     except httpx.TimeoutException:
         print(timeout_message(base))
         sys.exit(2)  # nothing more can be sent
+    notes = result.notes
+    try:
+        Path(SENT_PATH).write_text(sent_json(result.sent), encoding="utf-8")
+    except FileNotFoundError:
+        print("No outbox/ folder to write " + SENT_PATH + " in. Make it with: mkdir outbox")
     for note in notes:
         print(note)
     sent = str(len(plan) - len(notes))
