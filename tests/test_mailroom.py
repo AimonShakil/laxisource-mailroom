@@ -7,7 +7,7 @@ from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
-from mailroom.report import SentEmail, send_report
+from mailroom.report import SentEmail, read_sent, send_report
 from mailroom.send import (
     RETRY_WAITS,
     api_base,
@@ -543,3 +543,24 @@ def test_after_a_send_to_all_24_each_group_got_8_and_no_failures() -> None:
         "mid-market-hr: 8",
         "No failures.",
     ]  # Aimon's case (8 per group, no failures); the exact wording is Claude's
+
+
+def test_a_failed_email_is_listed_in_the_report() -> None:
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    sent = [SentEmail(id="", to="ayesha.khan@example.com", status=422)]
+    assert send_report(sent, subscribers)[-1] == "failed: ayesha.khan@example.com (status 422)"  # Claude's case
+
+
+def test_read_sent_turns_sent_json_text_into_sent_emails() -> None:
+    text = '{"emails": [{"id": "abc", "to": "ayesha.khan@example.com", "status": 200}]}'
+    assert read_sent(text) == [SentEmail(id="abc", to="ayesha.khan@example.com", status=200)]  # Claude's case
+
+
+def test_read_sent_refuses_an_entry_without_a_status() -> None:
+    text = '{"emails": [{"id": "abc", "to": "ayesha.khan@example.com"}]}'
+    try:
+        read_sent(text)
+        refused = False
+    except ValueError:
+        refused = True
+    assert refused  # Claude's case

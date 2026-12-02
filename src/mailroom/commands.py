@@ -7,6 +7,7 @@ import httpx
 
 from mailroom.dates import next_send
 from mailroom.issue import Issue, check_issue, read_issue
+from mailroom.report import read_sent, send_report
 from mailroom.send import (
     api_base,
     build_plan,
@@ -116,6 +117,25 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
         sys.exit(1)  # some emails were refused
 
 
+def show_report() -> None:
+    """Prints how many emails each group got in the last send, then every failure."""
+    try:
+        sent = read_sent(Path(SENT_PATH).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print("No " + SENT_PATH + " yet. Send an issue first: uv run mailroom send issues/issue-01.md")
+        sys.exit(2)  # nothing to report on
+    except ValueError as error:
+        print(SENT_PATH + " is not in the shape send writes: " + str(error))
+        sys.exit(2)  # the whole file cannot be used
+    result = load_subscribers(SUBSCRIBERS_PATH)
+    if result is None:
+        sys.exit(2)  # the whole file cannot be used
+    for line in send_report(sent, result.subscribers):
+        print(line)
+    if len([e for e in sent if e.status != 200]) > 0:
+        sys.exit(1)  # some emails failed
+
+
 def main() -> None:
     """Runs for `uv run mailroom ...` (see [project.scripts] in pyproject.toml)."""
     # sys.argv is the list of words typed after `uv run`: [".../mailroom", "subscribers"]
@@ -190,8 +210,11 @@ def main() -> None:
             sys.exit(1)  # the issue fails a rule
         count = str(len(result.subscribers))
         print("Dry run: " + count + " emails planned in " + PLAN_PATH + " (run date " + run_date.isoformat() + "). Nothing was sent.")
+    elif command == "report":
+        show_report()
     else:
         print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
         print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom report")

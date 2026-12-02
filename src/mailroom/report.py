@@ -1,5 +1,7 @@
 # report.py: after a send, how many emails each group got, and which emails failed.
 
+import json
+
 from pydantic import BaseModel
 
 from mailroom.subscribers import GROUPS, Subscriber
@@ -11,6 +13,19 @@ class SentEmail(BaseModel):
     id: str  # the server's email id, "" when the email was not sent
     to: str  # the subscriber the email was for
     status: int  # the server's status code: 200 means sent
+
+
+class SentFile(BaseModel):
+    """The whole of outbox/sent.json."""
+
+    emails: list[SentEmail]
+
+
+def read_sent(text: str) -> list[SentEmail]:
+    """Promise: the emails in sent.json text, each checked by SentEmail.
+    Raises ValueError when the text is not JSON or an entry is the wrong shape
+    (ValidationError is a kind of ValueError)."""
+    return SentFile.model_validate(json.loads(text)).emails
 
 
 def group_of(email: str, subscribers: list[Subscriber]) -> str:
