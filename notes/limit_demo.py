@@ -7,8 +7,7 @@ counts = {"now": 0, "most": 0}  # how many are running now, and the most at once
 async def send(gate: asyncio.Semaphore, name: str) -> str:
     async with gate:
         counts["now"] += 1
-        if counts["now"] > counts["most"]:
-            counts["most"] = counts["now"]
+        counts["most"] = max(counts["most"], counts["now"])
         await asyncio.sleep(0.3)
         counts["now"] -= 1
     return "sent to " + name
