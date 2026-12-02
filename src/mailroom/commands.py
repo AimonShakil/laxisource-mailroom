@@ -2,11 +2,14 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import httpx
+
 from mailroom.dates import next_send
-from mailroom.issue import read_issue
-from mailroom.send import write_dry_run
+from mailroom.issue import Issue, check_issue, read_issue
+from mailroom.send import build_plan, send_all, write_dry_run
 from mailroom.subscribers import (
     ReadResult,
+    Subscriber,
     count_joined_since,
     import_report,
     read_subscribers,
@@ -71,6 +74,28 @@ def show_problems(result: ReadResult, path: str) -> None:
     print("Fix these rows and run again.")
 
 
+def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run_date: date) -> None:
+    """Checks the issue, sends one email per subscriber to the practice server, prints every refused email."""
+    problems = check_issue(issue)
+    if problems:
+        for problem in problems:
+            print(issue_path + ": " + problem)
+        print("Fix the issue and run again. No email was sent.")
+        sys.exit(1)  # the issue fails a rule
+    plan = build_plan(issue, subscribers)
+    try:
+        notes = send_all(plan)
+    except httpx.ConnectError:
+        print("No mail server at localhost:4000. Start it, then run again.")
+        sys.exit(2)  # nothing can be sent
+    for note in notes:
+        print(note)
+    sent = str(len(plan) - len(notes))
+    print("Sent " + sent + " of " + str(len(plan)) + " emails to localhost:4000 (run date " + run_date.isoformat() + ").")
+    if notes:
+        sys.exit(1)  # some emails were refused
+
+
 def main() -> None:
     """Runs for `uv run mailroom ...` (see [project.scripts] in pyproject.toml)."""
     # sys.argv is the list of words typed after `uv run`: [".../mailroom", "subscribers"]
@@ -118,9 +143,6 @@ def main() -> None:
             sys.exit(1)  # some rows are bad
     elif command == "send" and len(sys.argv) > 2:
         issue_path = sys.argv[2]
-        if "--dry-run" not in sys.argv:
-            print("Only a dry run works so far. Add --dry-run to see the plan in " + PLAN_PATH + ".")
-            sys.exit(2)
         run_date = run_date_or_stop(sys.argv)
         try:
             issue = read_issue(issue_path)
@@ -133,6 +155,9 @@ def main() -> None:
         if result.problems:
             show_problems(result, SUBSCRIBERS_PATH)
             sys.exit(1)  # some rows are bad
+        if "--dry-run" not in sys.argv:
+            send_issue(issue_path, issue, result.subscribers, run_date)
+            return
         try:
             problems = write_dry_run(issue, result.subscribers, run_date, PLAN_PATH)
         except FileNotFoundError:
@@ -149,4 +174,4 @@ def main() -> None:
         print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
-        print("       uv run mailroom send <issue> --dry-run [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD]")

@@ -73,12 +73,13 @@ Update this table as new lessons are finished.
 | extra | Writing JSON | `import json`; `json.dumps(data, indent=2)` turns dicts and lists into JSON **text** (a `str`), `False` becomes `false`, `None` becomes `null`; `Path("x.json").write_text(text, encoding="utf-8")` saves text to a file (the folder must already exist) |
 | extra | Exit codes | `sys.exit(1)` stops the program at once with that exit code, so no line after it runs; `echo $?` shows the last run's exit code; `0` means it finished, `1` means bad rows, `2` means the file could not be used at all |
 | extra | Catching an error | `try:` runs code that might fail; `except ValueError as error:` catches only that kind of error, so the program carries on instead of stopping with a traceback; `error` holds the message (`print(error)`); without `try`/`except` the first bad value stops the whole program; with Pydantic: `except ValidationError as error:` |
+| extra | Sending with httpx | `import httpx`; `httpx.post(url, json=payload)` sends a dict as a JSON body and returns a **response**; `response.status_code` is an `int`; `response.json()` turns the JSON reply into a dict (it does what `json.loads` does); `422` means the request was understood but a field is wrong (`Missing required field: to`); a refused request is **not** an error: `httpx.post` returns the `422` as calmly as a `200`, so the code must check the status itself; `httpx.ConnectError` is raised when no server is listening (`[Errno 111] Connection refused`), caught with `except httpx.ConnectError:` |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-`json.loads`, Pydantic's `model_dump`, and anything later (14.8 onward):
-`with`, generators, decorators, `async` / `await`, and so on. `httpx` and `os.environ`
-were shown in 14.7 but are not in the project yet: ask before adding them.
+`json.loads`, Pydantic's `model_dump`, `enumerate()`, `continue`, and anything
+later (14.8 onward): `with`, generators, decorators, `async` / `await`, and so on.
+`os.environ` was shown in 14.7 but is not in the project yet: ask before adding it.
 
 ## 3. The golden rule: teach before you use
 
@@ -128,7 +129,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── dates.py                  # next_send: first Monday of next month
 │       ├── checks.py                 # one check per email rule, each takes one Issue field (check_subject so far)
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
-│       ├── send.py                   # the send plan: fill every placeholder, build_plan, write_dry_run (JSON)
+│       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all)
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
@@ -150,6 +151,7 @@ uv run mailroom subscribers --file data/new-signups.csv  # every problem with it
 uv run mailroom subscribers --since-days 30 --run-date 2026-11-20  # + how many joined recently
 uv run mailroom next-send --run-date 2026-11-20                    # first Monday of next month
 uv run mailroom send issues/issue-01.md --dry-run --run-date 2026-12-07  # check, then write outbox/plan.json; sends nothing
+uv run mailroom send issues/issue-01.md --run-date 2026-12-07            # check, then send every email to the practice server (localhost:4000)
 uv run pytest                     # tests (add -v to see each test by name)
 uv run pyright                    # type checker, strict mode
 uv run ruff check                 # linter

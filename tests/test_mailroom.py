@@ -5,7 +5,7 @@ from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
-from mailroom.send import build_plan, write_dry_run
+from mailroom.send import build_plan, email_payload, send_note, write_dry_run
 from mailroom.subscribers import (
     Subscriber,
     count_emails,
@@ -350,3 +350,35 @@ def test_issue_that_fails_the_check_writes_no_plan() -> None:
     except FileNotFoundError:
         written = False
     assert not written
+
+
+# send: one JSON body per email, sent to the practice server (spec: notes/send-spec.md).
+
+
+def first_plan_entry() -> dict[str, str]:
+    issue = read_issue("issues/issue-01.md")
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    return build_plan(issue, subscribers)[0]
+
+
+def test_payload_goes_to_the_practice_address() -> None:
+    assert email_payload(first_plan_entry())["to"] == ["delivered@resend.dev"]
+
+
+def test_payload_keeps_the_subject() -> None:
+    assert email_payload(first_plan_entry())["subject"] == "The Lexisource HR Studio opens Monday"
+
+
+def test_payload_text_starts_with_hi_ayesha() -> None:
+    text = str(email_payload(first_plan_entry())["text"])
+    assert text.startswith("Hi Ayesha,")
+
+
+def test_payload_is_from_mailroom() -> None:
+    assert email_payload(first_plan_entry())["from"] == "mailroom@resend.dev"
+
+
+def test_refused_note_names_line_email_status_and_message() -> None:
+    entry = {"to": "priya.raman@example.com", "subject": "Hello", "text": "Hi Priya,"}
+    note = send_note(3, entry, 422, "Missing required field: to")
+    assert note == "line 3  priya.raman@example.com  422: Missing required field: to"

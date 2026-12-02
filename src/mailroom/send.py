@@ -4,11 +4,18 @@ import json
 from datetime import date
 from pathlib import Path
 
+import httpx
+from pydantic import BaseModel
+
 from mailroom.issue import Issue, check_issue
 from mailroom.subscribers import Subscriber
 
 COMPANY_ADDRESS = "12 Leaf Lane, Portland, OR 97201"
 UNSUBSCRIBE_URL = "https://laxisource-mailroom.example/unsubscribe"
+
+SERVER_URL = "http://localhost:4000/emails"  # the practice server on this computer
+SENDER = "mailroom@resend.dev"
+PRACTICE_TO = "delivered@resend.dev"  # practice sends never go to a subscriber's own address
 
 
 def _fill(text: str, placeholder: str, value: str) -> str:
@@ -48,3 +55,62 @@ def write_dry_run(issue: Issue, subscribers: list[Subscriber], run_date: date, p
     plan = build_plan(issue, subscribers)
     Path(path).write_text(plan_json(plan, run_date), encoding="utf-8")
     return []
+
+
+class SentReply(BaseModel):
+    """The body the server sends back with a 200."""
+
+    id: str
+
+
+class RefusedReply(BaseModel):
+    """The body the server sends back when it refuses an email."""
+
+    message: str
+
+
+def email_payload(entry: dict[str, str]) -> dict[str, object]:
+    """Promise: the JSON body for one plan entry, addressed to the practice address."""
+    return {"from": SENDER, "to": [PRACTICE_TO], "subject": entry["subject"], "text": entry["text"]}
+
+
+def send_note(line: int, entry: dict[str, str], status: int, message: str) -> str:
+    """Promise: one note for a refused email: its line in the plan, who it was for, the status and why."""
+    return "line " + str(line) + "  " + entry["to"] + "  " + str(status) + ": " + message
+
+
+def post_email(payload: dict[str, object]) -> httpx.Response:
+    """Promise: the server's response; a busy server (429, 503) is asked once more, never forever."""
+    response = httpx.post(SERVER_URL, json=payload)
+    if response.status_code == 429 or response.status_code == 503:
+        response = httpx.post(SERVER_URL, json=payload)
+    return response
+
+
+def refused_message(response: httpx.Response) -> str:
+    """Promise: the server's reason for refusing, or its raw text if the body is not the expected shape."""
+    try:
+        return RefusedReply.model_validate(response.json()).message
+    except ValueError:  # not JSON at all, or JSON without a message (ValidationError is a kind of ValueError)
+        return response.text
+
+
+def send_all(plan: list[dict[str, str]]) -> list[str]:
+    """Promise: every email in the plan posted once; one note per email that was not sent, [] if all were.
+    Raises httpx.ConnectError when no server is listening."""
+    notes: list[str] = []
+    i = 0
+    while i < len(plan):
+        entry = plan[i]
+        line = i + 1  # people count from 1, the list counts from 0
+        response = post_email(email_payload(entry))
+        # Check the status before reading the body.
+        if response.status_code != 200:
+            notes.append(send_note(line, entry, response.status_code, refused_message(response)))
+        else:
+            try:
+                SentReply.model_validate(response.json())
+            except ValueError:
+                notes.append(send_note(line, entry, 200, "the reply had no email id: " + response.text))
+        i += 1
+    return notes
