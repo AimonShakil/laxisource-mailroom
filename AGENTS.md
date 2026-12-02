@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **14.6** of
+- I am new to Python. I have completed up to **14.7** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 14.6.**
+**Covered so far: up to and including Lesson 14.7.**
 
 Update this table as new lessons are finished.
 
@@ -69,13 +69,16 @@ Update this table as new lessons are finished.
 | 14.4 | Data models and schemas | Code never trusts a file it did not write; a **schema** is the rules a record must follow; **Pydantic** (`from pydantic import BaseModel`) is the schema library: a **Pydantic model** is a class whose fields are the rules, so the class is both the schema and the data model; `Model.model_validate(raw)` checks one record and returns an object of the class, or refuses a bad record with a `ValidationError` that names the field and the reason; Pydantic turns text such as `"482500"` into the field's type; **validate once at the edge** (a file, a form, an API, another program), then use only what the model returns |
 | 14.5 | What a schema holds, and what it lets through | A schema can hold these rule kinds: a **pattern** (text of the right shape, e.g. `^INV-\d+$`), a **real date**, **one of a fixed set**, a **whole number, zero or more**, and **may be empty** (nullable); in Pydantic a rule on one field is written with `Field(...)` (`from pydantic import Field`), e.g. `email: str = Field(pattern=r"...")`; the schema **sees one record at a time**, so a value of the right shape still passes even when it is wrong for us (`48250` vs `482500`); **rules that compare a record with other data (the run date, other rows, a list we keep) are code you write after the schema** |
 | 14.6 | Errors as design | An **exception** is an error that stops the normal flow of a program; `raise` sends one, `try`/`except` catches one; **fail loudly at the edge**: refuse bad data where it enters, never let it reach the logic; **never fail silently**: an `except` block must not turn an error into a default value (`int(text)` failing and returning `0` turns a bad amount into $0.00), and a bare `except:` catching every error is the shape to question first; `pass` means "do nothing"; **collect, do not stop at the first**: the loop appends one note per problem to a list and keeps going, so one report holds every problem, each note naming the **line**, the record, the field and what is allowed (**a message says what and what next**); a count at the end (`11 valid, 4 errors`); a **failure code** (exit status): `0` means the run finished, any other number (usually `1`) means it failed; the loader reports every problem and only then stops with a failure code |
+| 14.7 | JSON and REST APIs | **JSON** is text both people and programs read: `{ }` is a dict, `[ ]` a list, text in double quotes, plain numbers, `true` / `false` / `null`; dates travel as ISO text (`"2027-03-03"`); field names come from whoever wrote the JSON (`vendorId` is not `vendor_id`); an **API** answers **requests** with **responses**; a URL has a host, a **port** and an **endpoint** (`localhost:4010/invoices`), plus a **query string** (`?status=open&page=2`); **methods**: `GET` reads, `POST` creates; a **header** is a labeled extra (`X-API-Key`, `Content-Type: application/json`); **status codes**: `200` OK, `400` bad request, `401` no key, `404` not found, `429` too many requests, `503` busy: **check the status before reading the body**, act on each code on purpose, retry a `503` once and never retry forever; **pagination**: read `page` and `pages` and ask for every page; Python sends a request with `httpx.get`; **API keys live in the environment** (`os.environ["AP_API_KEY"]`, from a `.env` file git ignores), never in code, tests or commits, because git keeps history; **validate the body with a schema at the edge**, even when tests against a fake pass |
 | extra | Exit codes | `sys.exit(1)` stops the program at once with that exit code, so no line after it runs; `echo $?` shows the last run's exit code; `0` means it finished, `1` means bad rows, `2` means the file could not be used at all |
 | extra | Catching an error | `try:` runs code that might fail; `except ValueError as error:` catches only that kind of error, so the program carries on instead of stopping with a traceback; `error` holds the message (`print(error)`); without `try`/`except` the first bad value stops the whole program; with Pydantic: `except ValidationError as error:` |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-and anything later (14.7 onward): `with`, generators, decorators,
-async, third-party libraries, and so on.
+the `json` module calls (`json.dumps`, `json.loads`, `indent=`), writing a file
+(`Path.write_text`), Pydantic's `model_dump`, and anything later (14.8 onward):
+`with`, generators, decorators, `async` / `await`, and so on. `httpx` and `os.environ`
+were shown in 14.7 but are not in the project yet: ask before adding them.
 
 ## 3. The golden rule: teach before you use
 
