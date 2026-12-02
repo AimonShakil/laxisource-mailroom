@@ -423,7 +423,7 @@ def test_no_connection_says_the_server_is_not_running_and_how_to_start_it() -> N
     assert no_server_message("http://localhost:4000") == (
         "The practice server is not running at http://localhost:4000. "
         "Start it with: npx emulate start --service resend"
-    )  # Claude's case: Aimon chose to name the real URL
+    )  # Claude's case, confirmed by Aimon (Aimon chose to name the real URL)
 
 
 def test_no_connection_names_the_url_that_was_tried() -> None:
@@ -431,16 +431,16 @@ def test_no_connection_names_the_url_that_was_tried() -> None:
 
 
 def test_no_api_url_uses_the_practice_server() -> None:
-    assert api_base(None) == "http://localhost:4000"  # Claude's case
+    assert api_base(None) == "http://localhost:4000"  # Claude's case, confirmed by Aimon
 
 
 def test_an_empty_api_url_uses_the_practice_server() -> None:
-    assert api_base("") == "http://localhost:4000"  # Claude's case
+    assert api_base("") == "http://localhost:4000"  # Claude's case, confirmed by Aimon
 
 
 def test_the_api_url_from_the_environment_is_used() -> None:
-    assert api_base("http://localhost:4999") == "http://localhost:4999"  # Claude's case
+    assert api_base("http://localhost:4999") == "http://localhost:4999"  # Claude's case, confirmed by Aimon
 
 
 def test_emails_are_posted_to_the_emails_endpoint() -> None:
-    assert emails_url("http://localhost:4999") == "http://localhost:4999/emails"  # Claude's case
+    assert emails_url("http://localhost:4999") == "http://localhost:4999/emails"  # Claude's case, confirmed by Aimon
