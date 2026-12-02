@@ -3,6 +3,8 @@ from datetime import date
 from pathlib import Path
 
 from mailroom.dates import next_send
+from mailroom.issue import read_issue
+from mailroom.send import write_dry_run
 from mailroom.subscribers import (
     ReadResult,
     count_joined_since,
@@ -12,6 +14,7 @@ from mailroom.subscribers import (
 )
 
 SUBSCRIBERS_PATH = "data/subscribers.csv"
+PLAN_PATH = "outbox/plan.json"
 
 
 def get_option(args: list[str], name: str) -> str:
@@ -113,7 +116,37 @@ def main() -> None:
                 rejected += 1
         if rejected > 0:
             sys.exit(1)  # some rows are bad
+    elif command == "send" and len(sys.argv) > 2:
+        issue_path = sys.argv[2]
+        if "--dry-run" not in sys.argv:
+            print("Only a dry run works so far. Add --dry-run to see the plan in " + PLAN_PATH + ".")
+            sys.exit(2)
+        run_date = run_date_or_stop(sys.argv)
+        try:
+            issue = read_issue(issue_path)
+        except FileNotFoundError:
+            print("No issue at " + issue_path + ". Check the name and run again.")
+            sys.exit(2)
+        result = load_subscribers(SUBSCRIBERS_PATH)
+        if result is None:
+            sys.exit(2)  # the whole file cannot be used
+        if result.problems:
+            show_problems(result, SUBSCRIBERS_PATH)
+            sys.exit(1)  # some rows are bad
+        try:
+            problems = write_dry_run(issue, result.subscribers, run_date, PLAN_PATH)
+        except FileNotFoundError:
+            print("No outbox/ folder to write the plan in. Make it with: mkdir outbox")
+            sys.exit(2)
+        if problems:
+            for problem in problems:
+                print(issue_path + ": " + problem)
+            print("Fix the issue and run again. No plan was written.")
+            sys.exit(1)  # the issue fails a rule
+        count = str(len(result.subscribers))
+        print("Dry run: " + count + " emails planned in " + PLAN_PATH + " (run date " + run_date.isoformat() + "). Nothing was sent.")
     else:
         print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom send <issue> --dry-run [--run-date YYYY-MM-DD]")

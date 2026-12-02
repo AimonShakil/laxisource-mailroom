@@ -5,6 +5,7 @@ from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
+from mailroom.send import build_plan, write_dry_run
 from mailroom.subscribers import (
     Subscriber,
     count_emails,
@@ -307,3 +308,45 @@ def test_bad_run_date_gives_a_plain_sentence() -> None:
         assert str(error) == (
             "The run date 20-11-2026 is not a real date. Write it as YYYY-MM-DD, for example 2026-11-20."
         )
+
+
+# send --dry-run: check the issue first, then one plan entry per subscriber.
+
+SEND_RUN_DATE = date(2026, 12, 7)
+
+
+def test_dry_run_plan_has_24_entries() -> None:
+    issue = read_issue("issues/issue-01.md")
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    assert len(build_plan(issue, subscribers)) == 24
+
+
+def test_first_entry_goes_to_ayesha_with_hi_ayesha() -> None:
+    issue = read_issue("issues/issue-01.md")
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    first = build_plan(issue, subscribers)[0]
+    assert first["to"] == "ayesha.khan@example.com"
+    assert "Hi Ayesha" in first["text"]
+
+
+def test_every_placeholder_is_filled() -> None:
+    issue = read_issue("issues/issue-01.md")
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    text = build_plan(issue, subscribers)[0]["text"]
+    assert "{{" not in text  # Claude's case
+    assert "12 Leaf Lane, Portland, OR 97201" in text  # Claude's case
+    assert "https://laxisourse-mailroom.example/unsubscribe" in text  # Claude's case
+
+
+def test_issue_that_fails_the_check_writes_no_plan() -> None:
+    issue = parse_issue("Preview: no subject line\n\nHi {{first_name}},")
+    subscribers = read_subscribers(LEADS_PATH).subscribers
+    path = "outbox/failed-check-plan.json"
+    problems = write_dry_run(issue, subscribers, SEND_RUN_DATE, path)
+    assert problems == ["subject missing"]
+    try:
+        Path(path).read_text(encoding="utf-8")
+        written = True
+    except FileNotFoundError:
+        written = False
+    assert not written
