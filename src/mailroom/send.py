@@ -8,7 +8,7 @@ from mailroom.issue import Issue, check_issue
 from mailroom.subscribers import Subscriber
 
 COMPANY_ADDRESS = "12 Leaf Lane, Portland, OR 97201"
-UNSUBSCRIBE_URL = "https://laxisourse-mailroom.example/unsubscribe"
+UNSUBSCRIBE_URL = "https://laxisource-mailroom.example/unsubscribe"
 
 
 def _fill(text: str, placeholder: str, value: str) -> str:

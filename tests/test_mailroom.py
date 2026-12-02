@@ -335,7 +335,7 @@ def test_every_placeholder_is_filled() -> None:
     text = build_plan(issue, subscribers)[0]["text"]
     assert "{{" not in text  # Claude's case
     assert "12 Leaf Lane, Portland, OR 97201" in text  # Claude's case
-    assert "https://laxisourse-mailroom.example/unsubscribe" in text  # Claude's case
+    assert "https://laxisource-mailroom.example/unsubscribe" in text  # Claude's case
 
 
 def test_issue_that_fails_the_check_writes_no_plan() -> None:
