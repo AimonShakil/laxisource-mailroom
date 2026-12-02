@@ -2,7 +2,12 @@
 
 from pathlib import Path
 
-from mailroom.checks import check_subject
+from mailroom.checks import (
+    check_greeting,
+    check_main_link,
+    check_preview,
+    check_subject,
+)
 
 
 def _after_label(line: str, label: str) -> str | None:
@@ -66,6 +71,9 @@ def read_issue(path: str) -> Issue:
 
 def check_issue(issue: Issue) -> list[str]:
     """Promise: give back every problem with the issue, in the order of docs/email-rules.md; [] means fine."""
-    # Only rule 1 has a check so far. Add the next rule's problems here as its check is written.
+    # Rules 1 to 4 so far. Add the next rule's problems here.
     subject_problems: list[str] = ["subject " + problem for problem in check_subject(issue.subject)]
-    return subject_problems
+    preview_problems: list[str] = ["preview " + problem for problem in check_preview(issue.preview, issue.subject)]
+    greeting_problems: list[str] = ["greeting " + problem for problem in check_greeting(issue.body)]
+    link_problems: list[str] = ["main link " + problem for problem in check_main_link(issue.links)]
+    return subject_problems + preview_problems + greeting_problems + link_problems

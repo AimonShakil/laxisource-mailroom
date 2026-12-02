@@ -3,7 +3,12 @@ from pathlib import Path
 
 import httpx
 
-from mailroom.checks import check_subject
+from mailroom.checks import (
+    check_greeting,
+    check_main_link,
+    check_preview,
+    check_subject,
+)
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
@@ -182,11 +187,138 @@ def test_issue_01_has_no_problems() -> None:
 
 
 def test_issue_with_empty_subject_reports_subject_empty() -> None:
-    assert check_issue(parse_issue("Subject:\nPreview: Hi")) == ["subject empty"]
+    assert check_issue(parse_issue("Subject:\nPreview: Hi\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")) == ["subject empty"]
 
 
 def test_issue_without_subject_reports_subject_missing() -> None:
-    assert check_issue(parse_issue("Preview: Hi\n\nHi {{first_name}},")) == ["subject missing"]
+    assert check_issue(parse_issue("Preview: Hi\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")) == ["subject missing"]
+
+
+# check_preview: the preview must not repeat the subject (docs/email-rules.md, rule 2).
+# Proposed by Claude, answers confirmed by Aimon.
+
+
+def test_preview_same_as_subject_is_one_problem_repeats_the_subject() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday")
+    assert check_preview(issue.preview, issue.subject) == ["repeats the subject"]
+
+
+def test_preview_different_from_subject_has_no_problems() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step with Claude Code")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_no_preview_line_is_not_a_repeat() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\n\nHi {{first_name}},")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_issue_with_repeated_preview_reports_preview_repeats_the_subject() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")
+    assert check_issue(issue) == ["preview repeats the subject"]
+
+
+# check_preview: the preview is 90 characters or fewer (docs/email-rules.md, rule 2).
+# Proposed by Claude, answers confirmed by Aimon.
+
+
+def test_preview_of_exactly_90_characters_is_fine() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 90)
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_preview_of_91_characters_is_one_problem_too_long() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91)
+    assert check_preview(issue.preview, issue.subject) == ["too long"]
+
+
+def test_windows_line_ending_does_not_count_toward_preview_length() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\r\nPreview: " + "a" * 90 + "\r\n\r\nHi {{first_name}},")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_issue_01_preview_has_no_problems() -> None:
+    issue = read_issue("issues/issue-01.md")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_issue_with_long_preview_reports_preview_too_long() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91 + "\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")
+    assert check_issue(issue) == ["preview too long"]
+
+
+# check_greeting: the body's first line greets the reader with {{first_name}} (docs/email-rules.md, rule 3).
+# Proposed by Claude, answers confirmed by Aimon.
+
+
+def test_greeting_with_first_name_has_no_problems() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{first_name}},\n\nThe studio opens.")
+    assert check_greeting(issue.body) == []
+
+
+def test_issue_01_greeting_has_no_problems() -> None:
+    issue = read_issue("issues/issue-01.md")
+    assert check_greeting(issue.body) == []
+
+
+def test_greeting_without_first_name_is_one_problem_missing() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nThe studio opens.")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_empty_body_is_one_problem_missing() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_first_name_only_later_in_the_body_is_missing() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nSee you soon, {{first_name}}.")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_first_name_with_spaces_inside_the_braces_is_missing() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{ first_name }},")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_issue_without_greeting_reports_greeting_missing() -> None:
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step\n\nHi there,\n\n[Book a seat](https://example.com/book)")
+    assert check_issue(issue) == ["greeting missing"]
+
+
+# check_main_link: exactly one link written as [Button text](URL) (docs/email-rules.md, rule 4).
+
+
+def test_one_link_has_no_problems() -> None:  # Claude's case
+    issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")
+    assert check_main_link(issue.links) == []
+
+
+def test_issue_01_main_link_has_no_problems() -> None:  # Claude's case
+    issue = read_issue("issues/issue-01.md")
+    assert check_main_link(issue.links) == []
+
+
+def test_no_link_is_one_problem_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\nThe studio opens Monday.")
+    assert check_main_link(issue.links) == ["missing"]
+
+
+def test_bare_url_without_button_text_is_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\nBook at https://example.com/book")
+    assert check_main_link(issue.links) == ["missing"]
+
+
+def test_two_links_is_one_problem_more_than_one() -> None:  # Claude's case
+    body = "[Book a seat](https://example.com/book)\n[Read more](https://example.com/more)"
+    issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\n" + body)
+    assert check_main_link(issue.links) == ["more than one (2 found)"]
+
+
+def test_issue_with_two_links_reports_main_link_more_than_one() -> None:  # Claude's case
+    body = "[Book a seat](https://example.com/book)\n[Read more](https://example.com/more)"
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step\n\nHi {{first_name}},\n\n" + body)
+    assert check_issue(issue) == ["main link more than one (2 found)"]
 
 
 # Issue: a newsletter issue as an object, not raw text.
@@ -358,7 +490,7 @@ def test_every_placeholder_is_filled() -> None:
 
 
 def test_issue_that_fails_the_check_writes_no_plan() -> None:
-    issue = parse_issue("Preview: no subject line\n\nHi {{first_name}},")
+    issue = parse_issue("Preview: no subject line\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")
     subscribers = read_subscribers(LEADS_PATH).subscribers
     path = "outbox/failed-check-plan.json"
     problems = write_dry_run(issue, subscribers, SEND_RUN_DATE, path)

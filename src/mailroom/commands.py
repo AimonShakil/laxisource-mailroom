@@ -117,6 +117,22 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
         sys.exit(1)  # some emails were refused
 
 
+def check_only(issue_path: str) -> None:
+    """Checks the issue against docs/email-rules.md and prints every problem; sends nothing."""
+    try:
+        issue = read_issue(issue_path)
+    except FileNotFoundError:
+        print("No issue at " + issue_path + ". Check the name and run again.")
+        sys.exit(2)  # nothing to check
+    problems = check_issue(issue)
+    for problem in problems:
+        print(issue_path + ": " + problem)
+    if problems:
+        print(str(len(problems)) + " problems. Fix the issue and run again.")
+        sys.exit(1)  # the issue fails a rule
+    print(issue_path + ": no problems")
+
+
 def show_report() -> None:
     """Prints how many emails each group got in the last send, then every failure."""
     try:
@@ -210,6 +226,8 @@ def main() -> None:
             sys.exit(1)  # the issue fails a rule
         count = str(len(result.subscribers))
         print("Dry run: " + count + " emails planned in " + PLAN_PATH + " (run date " + run_date.isoformat() + "). Nothing was sent.")
+    elif command == "check" and len(sys.argv) > 2:
+        check_only(sys.argv[2])
     elif command == "report":
         show_report()
     else:
@@ -217,4 +235,5 @@ def main() -> None:
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
         print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom check <issue>")
         print("       uv run mailroom report")
