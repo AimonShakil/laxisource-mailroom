@@ -3,7 +3,7 @@ from pathlib import Path
 
 import httpx
 
-from mailroom.checks import check_preview, check_subject
+from mailroom.checks import check_greeting, check_preview, check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
@@ -182,7 +182,7 @@ def test_issue_01_has_no_problems() -> None:
 
 
 def test_issue_with_empty_subject_reports_subject_empty() -> None:
-    assert check_issue(parse_issue("Subject:\nPreview: Hi")) == ["subject empty"]
+    assert check_issue(parse_issue("Subject:\nPreview: Hi\n\nHi {{first_name}},")) == ["subject empty"]
 
 
 def test_issue_without_subject_reports_subject_missing() -> None:
@@ -209,7 +209,7 @@ def test_no_preview_line_is_not_a_repeat() -> None:
 
 
 def test_issue_with_repeated_preview_reports_preview_repeats_the_subject() -> None:
-    issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday")
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday\n\nHi {{first_name}},")
     assert check_issue(issue) == ["preview repeats the subject"]
 
 
@@ -238,8 +238,46 @@ def test_issue_01_preview_has_no_problems() -> None:
 
 
 def test_issue_with_long_preview_reports_preview_too_long() -> None:
-    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91)
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91 + "\n\nHi {{first_name}},")
     assert check_issue(issue) == ["preview too long"]
+
+
+# check_greeting: the body's first line greets the reader with {{first_name}} (docs/email-rules.md, rule 3).
+
+
+def test_greeting_with_first_name_has_no_problems() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{first_name}},\n\nThe studio opens.")
+    assert check_greeting(issue.body) == []
+
+
+def test_issue_01_greeting_has_no_problems() -> None:  # Claude's case
+    issue = read_issue("issues/issue-01.md")
+    assert check_greeting(issue.body) == []
+
+
+def test_greeting_without_first_name_is_one_problem_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nThe studio opens.")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_empty_body_is_one_problem_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_first_name_only_later_in_the_body_is_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nSee you soon, {{first_name}}.")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_first_name_with_spaces_inside_the_braces_is_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{ first_name }},")
+    assert check_greeting(issue.body) == ["missing"]
+
+
+def test_issue_without_greeting_reports_greeting_missing() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step\n\nHi there,")
+    assert check_issue(issue) == ["greeting missing"]
 
 
 # Issue: a newsletter issue as an object, not raw text.

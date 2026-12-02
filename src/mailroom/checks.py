@@ -24,3 +24,12 @@ def check_preview(preview: str | None, subject: str | None) -> list[str]:
     if preview == subject:
         problems.append("repeats the subject")
     return problems
+
+
+def check_greeting(body: str) -> list[str]:
+    """Promise: ["missing"] unless the body's first line greets the reader with {{first_name}}, else []."""
+    first_line = body.split("\n")[0]
+    # Splitting on the placeholder gives 2 or more pieces only when it is in the line.
+    if len(first_line.split("{{first_name}}")) < 2:
+        return ["missing"]
+    return []
