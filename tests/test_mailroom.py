@@ -414,11 +414,11 @@ def test_a_422_shows_the_servers_message() -> None:
 
 def test_a_404_says_the_id_is_unknown() -> None:
     reason = refused_reason(404, "Email not found")
-    assert reason == "the server does not know that email id"  # Claude's case
+    assert reason == "the server does not know that email id"  # Claude's case, confirmed by Aimon
 
 
 def test_no_connection_says_the_server_is_not_running_and_how_to_start_it() -> None:
     assert NO_SERVER == (
         "The practice server is not running at localhost:4000. "
         "Start it with: npx emulate start --service resend"
-    )  # Claude's case
+    )  # Claude's case, confirmed by Aimon
