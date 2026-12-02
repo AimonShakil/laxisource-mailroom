@@ -10,3 +10,11 @@ def check_subject(subject: str | None) -> list[str]:
     if len(subject) > SUBJECT_LIMIT:
         return ["too long"]
     return []
+
+
+def check_preview(preview: str | None, subject: str | None) -> list[str]:
+    """Promise: the problems with an issue's preview, [] if it is fine.
+    It needs the subject too, because rule 2 says the preview must not repeat it."""
+    if preview is not None and preview == subject:
+        return ["repeats the subject"]
+    return []
