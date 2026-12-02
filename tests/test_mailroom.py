@@ -333,7 +333,7 @@ def test_every_placeholder_is_filled() -> None:
     issue = read_issue("issues/issue-01.md")
     subscribers = read_subscribers(LEADS_PATH).subscribers
     text = build_plan(issue, subscribers)[0]["text"]
-    assert "{{" not in text  # Claude's case
+    assert "{{" not in text
     assert "12 Leaf Lane, Portland, OR 97201" in text  # Claude's case
     assert "https://laxisource-mailroom.example/unsubscribe" in text  # Claude's case
 
