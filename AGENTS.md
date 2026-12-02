@@ -31,7 +31,7 @@ an issue, and sends it to a practice mail server.
 
 ## 2. How I learn
 
-- I am new to Python. I have completed up to **14.7** of
+- I am new to Python. I have completed up to **14.9** of
   [Programming Fundamentals](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/),
   and I update this number (and the table below) as I learn.
 - **Write only with what I have learned.** If something new would really
@@ -44,7 +44,7 @@ an issue, and sends it to a practice mail server.
 
 ### How far I have read
 
-**Covered so far: up to and including Lesson 14.7.**
+**Covered so far: up to and including Lesson 14.9.**
 
 Update this table as new lessons are finished.
 
@@ -75,11 +75,14 @@ Update this table as new lessons are finished.
 | extra | Exit codes | `sys.exit(1)` stops the program at once with that exit code, so no line after it runs; `echo $?` shows the last run's exit code; `0` means it finished, `1` means bad rows, `2` means the file could not be used at all |
 | extra | Catching an error | `try:` runs code that might fail; `except ValueError as error:` catches only that kind of error, so the program carries on instead of stopping with a traceback; `error` holds the message (`print(error)`); without `try`/`except` the first bad value stops the whole program; with Pydantic: `except ValidationError as error:` |
 | extra | Sending with httpx | `import httpx`; `httpx.post(url, json=payload)` sends a dict as a JSON body and returns a **response**; `response.status_code` is an `int`; `response.json()` turns the JSON reply into a dict (it does what `json.loads` does); `422` means the request was understood but a field is wrong (`Missing required field: to`); a refused request is **not** an error: `httpx.post` returns the `422` as calmly as a `200`, so the code must check the status itself; `httpx.ConnectError` is raised when no server is listening (`[Errno 111] Connection refused`), caught with `except httpx.ConnectError:` |
+| 14.8 | Async and await | `await` means "pause here until the result is ready, then go on with it"; a function that uses `await` is written `async def`; `asyncio.run(main())` starts an async function; calling an async function without `await` hands back a **coroutine** (a ticket for a result not ready yet); two `await`s in a row run one after the other, while `asyncio.gather(a(), b())` waits for several at once (the waits overlap) and returns the results **in the order the calls were handed in**; `httpx` has an async form (the same request with `await` in front); **run calls at the same time only when neither needs the other's answer** (page 1 comes first, because it says how many pages exist); a **deadline** is a time limit on the whole call: `async with asyncio.timeout(2):` limits every line indented under it; a **forgotten `await`** means Python never runs the call and warns that the coroutine "was never awaited"; rule: every async call has `await` in front, unless it is handed to the line that waits for several, and every network call has a deadline |
+| 14.9 | Reading SDK-shaped code | An **SDK** is a package a company publishes for its service; **name the shapes first**, then say in one line what each does for the caller: a **client class** (one object holding the connection and its settings, `ApClient(...)`), an **async method** (`await client.vendors()`), a **generator** (a function with `yield`, read with `async for`; it runs only up to the next `yield`, so the next page is fetched only when the loop needs it), a **context manager** (`async with ... as client:` closes the connection when the block ends, even after `break`), and a **wrapper / decorator** (`@retry_once` above a function adds behavior such as a retry; `@dataclass` is one too); then ask **what the SDK checks for you and what it leaves to you**: does it check the shape of each answer, which status codes it retries and how many times, does every call have a deadline, does it close what it opens; whatever it does not do (a schema, a deadline) is our job at the edge. **Reading level:** these shapes may be read and used from a library; writing our own generator, context manager or decorator needs teaching first |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-`json.loads`, Pydantic's `model_dump`, `enumerate()`, `continue`, and anything
-later (14.8 onward): `with`, generators, decorators, `async` / `await`, and so on.
+`json.loads`, Pydantic's `model_dump`, `enumerate()`, `continue`, plain
+(non-async) `with`, writing our own generators, context managers or decorators,
+and anything later (14.10 onward).
 `os.environ` is in the project only as `os.environ.get("RESEND_API_URL")` in `commands.py`; ask before reading any other variable (an API key needs the `.env` lesson first).
 
 ## 3. The golden rule: teach before you use
