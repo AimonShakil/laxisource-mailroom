@@ -6,9 +6,11 @@ from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
 from mailroom.send import (
-    NO_SERVER,
+    api_base,
     build_plan,
     email_payload,
+    emails_url,
+    no_server_message,
     refused_reason,
     send_note,
     should_retry,
@@ -418,7 +420,27 @@ def test_a_404_says_the_id_is_unknown() -> None:
 
 
 def test_no_connection_says_the_server_is_not_running_and_how_to_start_it() -> None:
-    assert NO_SERVER == (
-        "The practice server is not running at localhost:4000. "
+    assert no_server_message("http://localhost:4000") == (
+        "The practice server is not running at http://localhost:4000. "
         "Start it with: npx emulate start --service resend"
-    )  # Claude's case, confirmed by Aimon
+    )  # Claude's case: Aimon chose to name the real URL
+
+
+def test_no_connection_names_the_url_that_was_tried() -> None:
+    assert "http://localhost:4999" in no_server_message("http://localhost:4999")  # Claude's case
+
+
+def test_no_api_url_uses_the_practice_server() -> None:
+    assert api_base(None) == "http://localhost:4000"  # Claude's case
+
+
+def test_an_empty_api_url_uses_the_practice_server() -> None:
+    assert api_base("") == "http://localhost:4000"  # Claude's case
+
+
+def test_the_api_url_from_the_environment_is_used() -> None:
+    assert api_base("http://localhost:4999") == "http://localhost:4999"  # Claude's case
+
+
+def test_emails_are_posted_to_the_emails_endpoint() -> None:
+    assert emails_url("http://localhost:4999") == "http://localhost:4999/emails"  # Claude's case

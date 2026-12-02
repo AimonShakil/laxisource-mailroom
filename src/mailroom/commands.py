@@ -1,3 +1,4 @@
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -6,7 +7,13 @@ import httpx
 
 from mailroom.dates import next_send
 from mailroom.issue import Issue, check_issue, read_issue
-from mailroom.send import NO_SERVER, build_plan, send_all, write_dry_run
+from mailroom.send import (
+    api_base,
+    build_plan,
+    no_server_message,
+    send_all,
+    write_dry_run,
+)
 from mailroom.subscribers import (
     ReadResult,
     Subscriber,
@@ -83,15 +90,16 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
         print("Fix the issue and run again. No email was sent.")
         sys.exit(1)  # the issue fails a rule
     plan = build_plan(issue, subscribers)
+    base = api_base(os.environ.get("RESEND_API_URL"))  # the environment is outside the program, so only commands reads it
     try:
-        notes = send_all(plan)
+        notes = send_all(plan, base)
     except httpx.ConnectError:
-        print(NO_SERVER)
+        print(no_server_message(base))
         sys.exit(2)  # nothing can be sent
     for note in notes:
         print(note)
     sent = str(len(plan) - len(notes))
-    print("Sent " + sent + " of " + str(len(plan)) + " emails to localhost:4000 (run date " + run_date.isoformat() + ").")
+    print("Sent " + sent + " of " + str(len(plan)) + " emails to " + base + " (run date " + run_date.isoformat() + ").")
     if notes:
         sys.exit(1)  # some emails were refused
 

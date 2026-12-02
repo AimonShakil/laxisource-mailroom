@@ -13,13 +13,9 @@ from mailroom.subscribers import Subscriber
 COMPANY_ADDRESS = "12 Leaf Lane, Portland, OR 97201"
 UNSUBSCRIBE_URL = "https://laxisource-mailroom.example/unsubscribe"
 
-SERVER_URL = "http://localhost:4000/emails"  # the practice server on this computer
+DEFAULT_API_URL = "http://localhost:4000"  # the practice server on this computer
 SENDER = "mailroom@resend.dev"
 PRACTICE_TO = "delivered@resend.dev"  # practice sends never go to a subscriber's own address
-NO_SERVER = (
-    "The practice server is not running at localhost:4000. "
-    "Start it with: npx emulate start --service resend"
-)
 
 
 def _fill(text: str, placeholder: str, value: str) -> str:
@@ -95,11 +91,26 @@ def refused_reason(status: int, server_message: str) -> str:
     return server_message  # 422 and the rest: the server's own words say what is wrong
 
 
-def post_email(payload: dict[str, object]) -> httpx.Response:
+def api_base(value: str | None) -> str:
+    """Promise: the API address to use: `value` (from RESEND_API_URL), or the practice server when it is missing or empty."""
+    return value or DEFAULT_API_URL
+
+
+def emails_url(base: str) -> str:
+    """Promise: the endpoint that emails are posted to."""
+    return base + "/emails"
+
+
+def no_server_message(base: str) -> str:
+    """Promise: one sentence for when nothing answers at `base`: what is wrong and how to start the practice server."""
+    return "The practice server is not running at " + base + ". Start it with: npx emulate start --service resend"
+
+
+def post_email(base: str, payload: dict[str, object]) -> httpx.Response:
     """Promise: the server's response; a busy server (503) is asked once more, never forever."""
-    response = httpx.post(SERVER_URL, json=payload)
+    response = httpx.post(emails_url(base), json=payload)
     if should_retry(response.status_code):
-        response = httpx.post(SERVER_URL, json=payload)
+        response = httpx.post(emails_url(base), json=payload)
     return response
 
 
@@ -111,15 +122,15 @@ def refused_message(response: httpx.Response) -> str:
         return response.text
 
 
-def send_all(plan: list[dict[str, str]]) -> list[str]:
-    """Promise: every email in the plan posted once; one note per email that was not sent, [] if all were.
+def send_all(plan: list[dict[str, str]], base: str) -> list[str]:
+    """Promise: every email in the plan posted once to `base`; one note per email that was not sent, [] if all were.
     Raises httpx.ConnectError when no server is listening."""
     notes: list[str] = []
     i = 0
     while i < len(plan):
         entry = plan[i]
         line = i + 1  # people count from 1, the list counts from 0
-        response = post_email(email_payload(entry))
+        response = post_email(base, email_payload(entry))
         # Check the status before reading the body.
         if response.status_code != 200:
             reason = refused_reason(response.status_code, refused_message(response))
