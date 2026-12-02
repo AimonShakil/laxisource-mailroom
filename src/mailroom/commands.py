@@ -10,8 +10,10 @@ from mailroom.issue import Issue, check_issue, read_issue
 from mailroom.send import (
     api_base,
     build_plan,
+    issue_name,
     no_server_message,
     send_all,
+    timeout_message,
     write_dry_run,
 )
 from mailroom.subscribers import (
@@ -92,10 +94,13 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
     plan = build_plan(issue, subscribers)
     base = api_base(os.environ.get("RESEND_API_URL"))  # the environment is outside the program, so only commands reads it
     try:
-        notes = send_all(plan, base)
+        notes = send_all(plan, base, issue_name(issue_path))
     except httpx.ConnectError:
         print(no_server_message(base))
         sys.exit(2)  # nothing can be sent
+    except httpx.TimeoutException:
+        print(timeout_message(base))
+        sys.exit(2)  # nothing more can be sent
     for note in notes:
         print(note)
     sent = str(len(plan) - len(notes))

@@ -79,6 +79,7 @@ Update this table as new lessons are finished.
 | 14.9 | Reading SDK-shaped code | An **SDK** is a package a company publishes for its service; **name the shapes first**, then say in one line what each does for the caller: a **client class** (one object holding the connection and its settings, `ApClient(...)`), an **async method** (`await client.vendors()`), a **generator** (a function with `yield`, read with `async for`; it runs only up to the next `yield`, so the next page is fetched only when the loop needs it), a **context manager** (`async with ... as client:` closes the connection when the block ends, even after `break`), and a **wrapper / decorator** (`@retry_once` above a function adds behavior such as a retry; `@dataclass` is one too); then ask **what the SDK checks for you and what it leaves to you**: does it check the shape of each answer, which status codes it retries and how many times, does every call have a deadline, does it close what it opens; whatever it does not do (a schema, a deadline) is our job at the edge. **Reading level:** these shapes may be read and used from a library; writing our own generator, context manager or decorator needs teaching first |
 | extra | Timing and limiting async calls | `import time`; `time.perf_counter()` gives a number of seconds (a `float`) to measure with: `start = time.perf_counter()`, then `time.perf_counter() - start` is how long the work took; `time.sleep(0.3)` blocks everything, while `await asyncio.sleep(0.3)` lets other async calls run during the wait; `gate = asyncio.Semaphore(2)` is a gate that lets at most 2 calls through at once; `async with gate:` waits for a free place, runs the lines under it, and frees the place when the block ends, so `asyncio.gather` over 6 calls still runs only 2 at a time |
 | extra | The resend SDK and bare `raise` | `import resend` (added with `uv add resend`); settings live on the package itself: `resend.api_key`, `resend.api_url`; **the SDK's own default address is the real `https://api.resend.com`**, so always set `resend.api_url = api_base(os.environ.get("RESEND_API_URL"))` to keep the practice server as the default; `resend.Emails.send(params)` sends one email; `params` is a `resend.Emails.SendParams` (a **TypedDict**: a dict whose keys and their types are fixed, named here, not taught yet); a refusal is **raised**, not returned: `from resend.exceptions import ResendError`, `except ResendError as error:`, then `error.code` (the status, turn it into an `int` with `int(error.code)`), `error.message` (the server's words) and `error.error_type` (`"HttpClientError"` when no server is listening); the SDK never retries and does not check the reply's shape, so our 503 retry and our `SentReply` check stay; a bare **`raise`** inside an `except` block sends the same error on, unchanged (ruff prefers it to `raise error`) |
+| extra | Retries and idempotency keys | retry only what can succeed later: no connection (`httpx.ConnectError`), a timeout (`httpx.TimeoutException`, raised when no answer comes within `timeout=`), a `429` or a `5xx`; `for wait in waits:` tries, then `time.sleep(wait)`, then one last try whose answer or error is final, so `len(waits) + 1` tries in all; `httpx.post(url, json=..., headers={...}, timeout=5.0)` sends headers and sets a deadline for that call; an **idempotency key** is a name for one send: the server keeps the first answer for that key, so the same key twice sends one email and gives back the same id, and the same key with a different email gets `409` (`invalid_idempotent_request`); `Path("issues/issue-01.md").stem` is the file name without its folder or `.md` (`"issue-01"`) |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
@@ -204,8 +205,16 @@ Before saying any change is done, all three checks must pass:
 - **Handle each status on purpose.** Every status code a server can send
   has a chosen answer (a `422` shows the server's message, a `404` says the
   id is unknown, no connection says the practice server is not running and
-  how to start it). **Never retry a 4xx**, `429` included: the same request
-  gets the same answer. Only a `503` is retried, once.
+  how to start it, a `409` shows the server's message).
+- **Retry only what can succeed later.** No connection, a timeout, a `429`
+  or a `5xx` is tried again, at most 3 tries in all, each wait longer than
+  the last (`RETRY_WAITS` in `send.py`). **Never retry any other 4xx**: the
+  same request gets the same answer. Every try has a deadline
+  (`SEND_TIMEOUT`).
+- **Every send has an idempotency key**, made from the issue and the
+  recipient (`issue-01/ayesha@example.com`), sent as the `Idempotency-Key`
+  header. The same key twice sends one email, so a retry or a second run
+  never sends twice; the same key with a different email gets a `409`.
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.
 - The tests are **pytest tests** in `tests/`.

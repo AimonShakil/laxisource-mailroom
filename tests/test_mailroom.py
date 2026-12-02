@@ -1,19 +1,27 @@
 from datetime import date
 from pathlib import Path
 
+import httpx
+
 from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
 from mailroom.send import (
+    RETRY_WAITS,
     api_base,
     build_plan,
     email_payload,
     emails_url,
+    idempotency_key,
+    issue_name,
     no_server_message,
+    post_email,
     refused_reason,
+    send_headers,
     send_note,
     should_retry,
+    timeout_message,
     write_dry_run,
 )
 from mailroom.subscribers import (
@@ -406,8 +414,8 @@ def test_a_404_is_never_retried() -> None:
     assert should_retry(404) is False
 
 
-def test_a_429_is_never_retried() -> None:
-    assert should_retry(429) is False
+def test_a_429_is_retried() -> None:
+    assert should_retry(429) is True  # Aimon's new rule (2026-12-02): a 429 can succeed later
 
 
 def test_a_422_shows_the_servers_message() -> None:
@@ -444,3 +452,79 @@ def test_the_api_url_from_the_environment_is_used() -> None:
 
 def test_emails_are_posted_to_the_emails_endpoint() -> None:
     assert emails_url("http://localhost:4999") == "http://localhost:4999/emails"  # Claude's case, confirmed by Aimon
+
+
+# Retry only what can succeed later: no connection, a timeout, a 429 or a 5xx. At most 3 tries, growing waits.
+
+
+def test_a_500_is_retried() -> None:
+    assert should_retry(500) is True  # Claude's case
+
+
+def test_a_502_is_retried() -> None:
+    assert should_retry(502) is True  # Claude's case
+
+
+def test_a_400_is_never_retried() -> None:
+    assert should_retry(400) is False  # Claude's case
+
+
+def test_a_409_is_never_retried() -> None:
+    assert should_retry(409) is False  # Claude's case
+
+
+def test_a_200_is_not_retried() -> None:
+    assert should_retry(200) is False  # Claude's case
+
+
+def test_at_most_3_tries() -> None:
+    assert len(RETRY_WAITS) + 1 == 3  # one wait before each try after the first
+
+
+def test_each_wait_is_longer_than_the_last() -> None:
+    assert RETRY_WAITS[0] > 0
+    assert RETRY_WAITS[1] > RETRY_WAITS[0]
+
+
+def test_no_server_still_raises_after_the_retries() -> None:
+    payload = email_payload(first_plan_entry())
+    try:
+        post_email("http://localhost:4001", payload, "issue-01/test@example.com", [0.0, 0.0])
+        raised = False
+    except httpx.ConnectError:
+        raised = True
+    assert raised  # Claude's case: nothing listens on 4001; no waiting in the test
+
+
+def test_no_answer_in_time_says_what_and_what_next() -> None:
+    assert timeout_message("http://localhost:4000") == (
+        "The server at http://localhost:4000 did not answer within 5 seconds, 3 times. "
+        "Check that it is running and try again."
+    )  # Claude's case
+
+
+# Every send has an idempotency key, made from the issue and the recipient.
+
+
+def test_issue_name_is_the_file_name_without_folder_or_md() -> None:
+    assert issue_name("issues/issue-01.md") == "issue-01"  # Claude's case
+
+
+def test_idempotency_key_joins_issue_and_recipient() -> None:
+    assert idempotency_key("issue-01", "ayesha@example.com") == "issue-01/ayesha@example.com"  # Claude's case
+
+
+def test_same_issue_and_recipient_give_the_same_key() -> None:
+    assert idempotency_key("issue-01", "ayesha@example.com") == idempotency_key("issue-01", "ayesha@example.com")
+
+
+def test_another_recipient_gives_another_key() -> None:
+    assert idempotency_key("issue-01", "ayesha@example.com") != idempotency_key("issue-01", "ben@example.com")
+
+
+def test_another_issue_gives_another_key() -> None:
+    assert idempotency_key("issue-01", "ayesha@example.com") != idempotency_key("issue-02", "ayesha@example.com")
+
+
+def test_send_headers_carry_the_idempotency_key() -> None:
+    assert send_headers("issue-01/ayesha@example.com") == {"Idempotency-Key": "issue-01/ayesha@example.com"}

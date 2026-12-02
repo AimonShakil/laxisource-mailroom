@@ -1,6 +1,7 @@
 # send.py: the send plan. Check the issue, then one email per subscriber, every placeholder filled.
 
 import json
+import time
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,8 @@ UNSUBSCRIBE_URL = "https://laxisource-mailroom.example/unsubscribe"
 DEFAULT_API_URL = "http://localhost:4000"  # the practice server on this computer
 SENDER = "mailroom@resend.dev"
 PRACTICE_TO = "delivered@resend.dev"  # practice sends never go to a subscriber's own address
+SEND_TIMEOUT = 5.0  # seconds: the deadline for each try
+RETRY_WAITS = [1.0, 2.0]  # seconds to wait before try 2 and try 3: at most 3 tries, each wait longer
 
 
 def _fill(text: str, placeholder: str, value: str) -> str:
@@ -80,8 +83,24 @@ def send_note(line: int, entry: dict[str, str], status: int, message: str) -> st
 
 
 def should_retry(status: int) -> bool:
-    """Promise: True only for a busy server (503). A 4xx is never retried: the same request gets the same answer."""
-    return status == 503
+    """Promise: True only for what can succeed later: a 429 (too many requests) or a 5xx (server trouble).
+    Any other 4xx is never retried: the same request gets the same answer."""
+    return status == 429 or (status >= 500 and status <= 599)
+
+
+def issue_name(issue_path: str) -> str:
+    """Promise: the issue's file name without its folder or .md ("issues/issue-01.md" gives "issue-01")."""
+    return Path(issue_path).stem
+
+
+def idempotency_key(issue: str, email: str) -> str:
+    """Promise: the same key every time for the same issue and recipient, so a repeated send is sent once."""
+    return issue + "/" + email
+
+
+def send_headers(key: str) -> dict[str, str]:
+    """Promise: the headers for one send, with its idempotency key."""
+    return {"Idempotency-Key": key}
 
 
 def refused_reason(status: int, server_message: str) -> str:
@@ -106,12 +125,35 @@ def no_server_message(base: str) -> str:
     return "The practice server is not running at " + base + ". Start it with: npx emulate start --service resend"
 
 
-def post_email(base: str, payload: dict[str, object]) -> httpx.Response:
-    """Promise: the server's response; a busy server (503) is asked once more, never forever."""
-    response = httpx.post(emails_url(base), json=payload)
-    if should_retry(response.status_code):
-        response = httpx.post(emails_url(base), json=payload)
-    return response
+def timeout_message(base: str) -> str:
+    """Promise: one sentence for when the server never answered in time: what is wrong and what to do next."""
+    tries = str(len(RETRY_WAITS) + 1)
+    seconds = str(int(SEND_TIMEOUT))
+    return (
+        "The server at " + base + " did not answer within " + seconds + " seconds, " + tries + " times. "
+        "Check that it is running and try again."
+    )
+
+
+def _post_once(base: str, payload: dict[str, object], key: str) -> httpx.Response:
+    return httpx.post(emails_url(base), json=payload, headers=send_headers(key), timeout=SEND_TIMEOUT)
+
+
+def post_email(base: str, payload: dict[str, object], key: str, waits: list[float]) -> httpx.Response:
+    """Promise: the server's response. No connection, a timeout, a 429 or a 5xx is tried again after
+    each wait in `waits` (so len(waits) + 1 tries in all); any other answer is returned at once.
+    Raises httpx.ConnectError or httpx.TimeoutException when the last try fails that way."""
+    for wait in waits:
+        try:
+            response = _post_once(base, payload, key)
+            if not should_retry(response.status_code):
+                return response
+        except httpx.ConnectError:
+            pass  # not silent: the last try below raises it if the server never comes back
+        except httpx.TimeoutException:
+            pass  # same: the last try raises it
+        time.sleep(wait)
+    return _post_once(base, payload, key)  # the last try: its answer, or its error, is final
 
 
 def refused_message(response: httpx.Response) -> str:
@@ -122,15 +164,17 @@ def refused_message(response: httpx.Response) -> str:
         return response.text
 
 
-def send_all(plan: list[dict[str, str]], base: str) -> list[str]:
-    """Promise: every email in the plan posted once to `base`; one note per email that was not sent, [] if all were.
-    Raises httpx.ConnectError when no server is listening."""
+def send_all(plan: list[dict[str, str]], base: str, issue: str) -> list[str]:
+    """Promise: every email in the plan posted to `base` with its idempotency key (from `issue` and the
+    subscriber), so running again never sends twice; one note per email that was not sent, [] if all were.
+    Raises httpx.ConnectError or httpx.TimeoutException when the server never answered."""
     notes: list[str] = []
     i = 0
     while i < len(plan):
         entry = plan[i]
         line = i + 1  # people count from 1, the list counts from 0
-        response = post_email(base, email_payload(entry))
+        key = idempotency_key(issue, entry["to"])  # the subscriber, not PRACTICE_TO: one key per subscriber
+        response = post_email(base, email_payload(entry), key, RETRY_WAITS)
         # Check the status before reading the body.
         if response.status_code != 200:
             reason = refused_reason(response.status_code, refused_message(response))
