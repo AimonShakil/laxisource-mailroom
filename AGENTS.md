@@ -135,7 +135,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── __init__.py               # marks the folder as a package (empty)
 │       ├── subscribers.py            # Subscriber model; read the CSV (good rows + Problems), import report, count, list, summary, joined since
 │       ├── dates.py                  # next_send: first Monday of next month
-│       ├── checks.py                 # one check per email rule (check_subject, check_preview (also takes the subject), check_greeting)
+│       ├── checks.py                 # one check per email rule (check_subject, check_preview (also takes the subject), check_greeting, check_main_link)
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
 │       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all, writes sent.json)
 │       ├── report.py                 # read outbox/sent.json; how many each group got, and every failure

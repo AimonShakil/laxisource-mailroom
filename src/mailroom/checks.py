@@ -33,3 +33,12 @@ def check_greeting(body: str) -> list[str]:
     if len(first_line.split("{{first_name}}")) < 2:
         return ["missing"]
     return []
+
+
+def check_main_link(links: list[str]) -> list[str]:
+    """Promise: the problems with the issue's links (from Issue.links), [] when there is exactly one."""
+    if len(links) == 0:
+        return ["missing"]
+    if len(links) > 1:
+        return ["more than one (" + str(len(links)) + " found)"]
+    return []
