@@ -458,23 +458,23 @@ def test_emails_are_posted_to_the_emails_endpoint() -> None:
 
 
 def test_a_500_is_retried() -> None:
-    assert should_retry(500) is True  # Claude's case
+    assert should_retry(500) is True  # Claude's case, confirmed by Aimon
 
 
 def test_a_502_is_retried() -> None:
-    assert should_retry(502) is True  # Claude's case
+    assert should_retry(502) is True  # Claude's case, confirmed by Aimon
 
 
 def test_a_400_is_never_retried() -> None:
-    assert should_retry(400) is False  # Claude's case
+    assert should_retry(400) is False  # Claude's case, confirmed by Aimon
 
 
 def test_a_409_is_never_retried() -> None:
-    assert should_retry(409) is False  # Claude's case
+    assert should_retry(409) is False  # Claude's case, confirmed by Aimon
 
 
 def test_a_200_is_not_retried() -> None:
-    assert should_retry(200) is False  # Claude's case
+    assert should_retry(200) is False  # Claude's case, confirmed by Aimon
 
 
 def test_at_most_3_tries() -> None:
@@ -493,25 +493,25 @@ def test_no_server_still_raises_after_the_retries() -> None:
         raised = False
     except httpx.ConnectError:
         raised = True
-    assert raised  # Claude's case: nothing listens on 4001; no waiting in the test
+    assert raised  # Claude's case, confirmed by Aimon: nothing listens on 4001; no waiting in the test
 
 
 def test_no_answer_in_time_says_what_and_what_next() -> None:
     assert timeout_message("http://localhost:4000") == (
         "The server at http://localhost:4000 did not answer within 5 seconds, 3 times. "
         "Check that it is running and try again."
-    )  # Claude's case
+    )  # Claude's case, confirmed by Aimon
 
 
 # Every send has an idempotency key, made from the issue and the recipient.
 
 
 def test_issue_name_is_the_file_name_without_folder_or_md() -> None:
-    assert issue_name("issues/issue-01.md") == "issue-01"  # Claude's case
+    assert issue_name("issues/issue-01.md") == "issue-01"  # Claude's case, confirmed by Aimon
 
 
 def test_idempotency_key_joins_issue_and_recipient() -> None:
-    assert idempotency_key("issue-01", "ayesha@example.com") == "issue-01/ayesha@example.com"  # Claude's case
+    assert idempotency_key("issue-01", "ayesha@example.com") == "issue-01/ayesha@example.com"  # Claude's case, confirmed by Aimon
 
 
 def test_same_issue_and_recipient_give_the_same_key() -> None:
