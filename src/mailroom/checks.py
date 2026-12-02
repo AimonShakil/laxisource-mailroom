@@ -1,4 +1,5 @@
 SUBJECT_LIMIT = 50  # docs/email-rules.md, rule 1
+PREVIEW_LIMIT = 90  # docs/email-rules.md, rule 2
 
 
 def check_subject(subject: str | None) -> list[str]:
@@ -15,6 +16,11 @@ def check_subject(subject: str | None) -> list[str]:
 def check_preview(preview: str | None, subject: str | None) -> list[str]:
     """Promise: the problems with an issue's preview, [] if it is fine.
     It needs the subject too, because rule 2 says the preview must not repeat it."""
-    if preview is not None and preview == subject:
-        return ["repeats the subject"]
-    return []
+    problems: list[str] = []
+    if preview is None:
+        return problems
+    if len(preview) > PREVIEW_LIMIT:
+        problems.append("too long")
+    if preview == subject:
+        problems.append("repeats the subject")
+    return problems

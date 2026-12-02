@@ -66,7 +66,7 @@ def read_issue(path: str) -> Issue:
 
 def check_issue(issue: Issue) -> list[str]:
     """Promise: give back every problem with the issue, in the order of docs/email-rules.md; [] means fine."""
-    # Rules 1 and 2 (the preview must not repeat the subject) so far. Add the next rule's problems here.
+    # Rules 1 and 2 so far. Add the next rule's problems here.
     subject_problems: list[str] = ["subject " + problem for problem in check_subject(issue.subject)]
     preview_problems: list[str] = ["preview " + problem for problem in check_preview(issue.preview, issue.subject)]
     return subject_problems + preview_problems

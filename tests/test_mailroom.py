@@ -213,6 +213,34 @@ def test_issue_with_repeated_preview_reports_preview_repeats_the_subject() -> No
     assert check_issue(issue) == ["preview repeats the subject"]
 
 
+# check_preview: the preview is 90 characters or fewer (docs/email-rules.md, rule 2).
+
+
+def test_preview_of_exactly_90_characters_is_fine() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 90)
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_preview_of_91_characters_is_one_problem_too_long() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91)
+    assert check_preview(issue.preview, issue.subject) == ["too long"]
+
+
+def test_windows_line_ending_does_not_count_toward_preview_length() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\r\nPreview: " + "a" * 90 + "\r\n\r\nHi {{first_name}},")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_issue_01_preview_has_no_problems() -> None:  # Claude's case
+    issue = read_issue("issues/issue-01.md")
+    assert check_preview(issue.preview, issue.subject) == []
+
+
+def test_issue_with_long_preview_reports_preview_too_long() -> None:  # Claude's case
+    issue = parse_issue("Subject: Studio opens Monday\nPreview: " + "a" * 91)
+    assert check_issue(issue) == ["preview too long"]
+
+
 # Issue: a newsletter issue as an object, not raw text.
 # Aimon's cases. The link answer was read from issues/issue-01.md by Claude, confirmed by Aimon.
 
