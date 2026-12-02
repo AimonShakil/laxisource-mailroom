@@ -194,6 +194,11 @@ Before saying any change is done, all three checks must pass:
   wrong columns is the user's mistake, not a bug: print one plain sentence
   that says what is wrong and what to do next. Bad rows exit with `1`; a
   file that cannot be used at all (no file, wrong columns) exits with `2`.
+- **Handle each status on purpose.** Every status code a server can send
+  has a chosen answer (a `422` shows the server's message, a `404` says the
+  id is unknown, no connection says the practice server is not running and
+  how to start it). **Never retry a 4xx**, `429` included: the same request
+  gets the same answer. Only a `503` is retried, once.
 - **Only the commands module prints.** Every other module returns values;
   `commands.py` decides what to show.
 - The tests are **pytest tests** in `tests/`.

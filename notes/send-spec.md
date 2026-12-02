@@ -26,11 +26,12 @@ uv run mailroom send issues/issue-01.md --run-date 2026-12-07
 | 2 | The **from** address | `mailroom@resend.dev` | agreed |
 | 3 | A `200`: what is printed? | Nothing per email; only the count at the end | agreed |
 | 4 | A `400` or `422` (the server refused that email): what happens? | One note: line, subscriber email, status, the server's `message`; keep going with the next email | agreed |
-| 5 | A `429` or `503` (busy): what happens? | Wait for nothing, try that one email **once** more; if it fails again, it becomes a note | agreed |
+| 5 | A `429` or `503` (busy): what happens? | Wait for nothing, try that one email **once** more; if it fails again, it becomes a note | agreed; **changed 2026-12-02**: only a `503` is retried; never retry a 4xx, so a `429` becomes a note |
 | 6 | Any other status code | A note with the code; keep going | agreed |
 | 7 | Final line | `Sent 24 of 24 emails to localhost:4000 (run date 2026-12-07).` | agreed |
 | 8 | Exit code | `0` if all sent; `1` if any email was refused; `2` if the server cannot be reached at all | agreed |
-| 9 | Server not running | One sentence: `No mail server at localhost:4000. Start it, then run again.`, exit `2` | agreed |
+| 9 | Server not running | One sentence: `No mail server at localhost:4000. Start it, then run again.`, exit `2` | agreed; **changed 2026-12-02**: `The practice server is not running at localhost:4000. Start it with: npx emulate start --service resend` |
+| 11 | A `404` | A note saying the server does not know that email id | Aimon, 2026-12-02 |
 | 10 | API key | Not yet: the practice server does not ask for one. Added later with `os.environ` | agreed |
 
 ## How it is built (one module per job, only known concepts)

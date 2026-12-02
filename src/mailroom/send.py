@@ -16,6 +16,10 @@ UNSUBSCRIBE_URL = "https://laxisource-mailroom.example/unsubscribe"
 SERVER_URL = "http://localhost:4000/emails"  # the practice server on this computer
 SENDER = "mailroom@resend.dev"
 PRACTICE_TO = "delivered@resend.dev"  # practice sends never go to a subscriber's own address
+NO_SERVER = (
+    "The practice server is not running at localhost:4000. "
+    "Start it with: npx emulate start --service resend"
+)
 
 
 def _fill(text: str, placeholder: str, value: str) -> str:
@@ -79,10 +83,22 @@ def send_note(line: int, entry: dict[str, str], status: int, message: str) -> st
     return "line " + str(line) + "  " + entry["to"] + "  " + str(status) + ": " + message
 
 
+def should_retry(status: int) -> bool:
+    """Promise: True only for a busy server (503). A 4xx is never retried: the same request gets the same answer."""
+    return status == 503
+
+
+def refused_reason(status: int, server_message: str) -> str:
+    """Promise: why an email was not sent, chosen on purpose for each status."""
+    if status == 404:
+        return "the server does not know that email id"
+    return server_message  # 422 and the rest: the server's own words say what is wrong
+
+
 def post_email(payload: dict[str, object]) -> httpx.Response:
-    """Promise: the server's response; a busy server (429, 503) is asked once more, never forever."""
+    """Promise: the server's response; a busy server (503) is asked once more, never forever."""
     response = httpx.post(SERVER_URL, json=payload)
-    if response.status_code == 429 or response.status_code == 503:
+    if should_retry(response.status_code):
         response = httpx.post(SERVER_URL, json=payload)
     return response
 
@@ -106,7 +122,8 @@ def send_all(plan: list[dict[str, str]]) -> list[str]:
         response = post_email(email_payload(entry))
         # Check the status before reading the body.
         if response.status_code != 200:
-            notes.append(send_note(line, entry, response.status_code, refused_message(response)))
+            reason = refused_reason(response.status_code, refused_message(response))
+            notes.append(send_note(line, entry, response.status_code, reason))
         else:
             try:
                 SentReply.model_validate(response.json())

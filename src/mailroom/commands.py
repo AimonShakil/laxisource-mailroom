@@ -6,7 +6,7 @@ import httpx
 
 from mailroom.dates import next_send
 from mailroom.issue import Issue, check_issue, read_issue
-from mailroom.send import build_plan, send_all, write_dry_run
+from mailroom.send import NO_SERVER, build_plan, send_all, write_dry_run
 from mailroom.subscribers import (
     ReadResult,
     Subscriber,
@@ -86,7 +86,7 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
     try:
         notes = send_all(plan)
     except httpx.ConnectError:
-        print("No mail server at localhost:4000. Start it, then run again.")
+        print(NO_SERVER)
         sys.exit(2)  # nothing can be sent
     for note in notes:
         print(note)

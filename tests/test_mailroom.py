@@ -5,7 +5,15 @@ from mailroom.checks import check_subject
 from mailroom.commands import get_option, pick_run_date
 from mailroom.dates import next_send
 from mailroom.issue import check_issue, parse_issue, read_issue
-from mailroom.send import build_plan, email_payload, send_note, write_dry_run
+from mailroom.send import (
+    NO_SERVER,
+    build_plan,
+    email_payload,
+    refused_reason,
+    send_note,
+    should_retry,
+    write_dry_run,
+)
 from mailroom.subscribers import (
     Subscriber,
     count_emails,
@@ -382,3 +390,35 @@ def test_refused_note_names_line_email_status_and_message() -> None:
     entry = {"to": "priya.raman@example.com", "subject": "Hello", "text": "Hi Priya,"}
     note = send_note(3, entry, 422, "Missing required field: to")
     assert note == "line 3  priya.raman@example.com  422: Missing required field: to"
+
+
+def test_a_busy_server_503_is_retried() -> None:
+    assert should_retry(503) is True
+
+
+def test_a_422_is_never_retried() -> None:
+    assert should_retry(422) is False
+
+
+def test_a_404_is_never_retried() -> None:
+    assert should_retry(404) is False
+
+
+def test_a_429_is_never_retried() -> None:
+    assert should_retry(429) is False
+
+
+def test_a_422_shows_the_servers_message() -> None:
+    assert refused_reason(422, "Missing required field: subject") == "Missing required field: subject"
+
+
+def test_a_404_says_the_id_is_unknown() -> None:
+    reason = refused_reason(404, "Email not found")
+    assert reason == "the server does not know that email id"  # Claude's case
+
+
+def test_no_connection_says_the_server_is_not_running_and_how_to_start_it() -> None:
+    assert NO_SERVER == (
+        "The practice server is not running at localhost:4000. "
+        "Start it with: npx emulate start --service resend"
+    )  # Claude's case
