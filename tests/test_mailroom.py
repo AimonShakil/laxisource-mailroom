@@ -190,24 +190,25 @@ def test_issue_without_subject_reports_subject_missing() -> None:
 
 
 # check_preview: the preview must not repeat the subject (docs/email-rules.md, rule 2).
+# Proposed by Claude, answers confirmed by Aimon.
 
 
-def test_preview_same_as_subject_is_one_problem_repeats_the_subject() -> None:  # Claude's case
+def test_preview_same_as_subject_is_one_problem_repeats_the_subject() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday")
     assert check_preview(issue.preview, issue.subject) == ["repeats the subject"]
 
 
-def test_preview_different_from_subject_has_no_problems() -> None:  # Claude's case
+def test_preview_different_from_subject_has_no_problems() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step with Claude Code")
     assert check_preview(issue.preview, issue.subject) == []
 
 
-def test_no_preview_line_is_not_a_repeat() -> None:  # Claude's case
+def test_no_preview_line_is_not_a_repeat() -> None:
     issue = parse_issue("Subject: Studio opens Monday\n\nHi {{first_name}},")
     assert check_preview(issue.preview, issue.subject) == []
 
 
-def test_issue_with_repeated_preview_reports_preview_repeats_the_subject() -> None:  # Claude's case
+def test_issue_with_repeated_preview_reports_preview_repeats_the_subject() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Studio opens Monday")
     assert check_issue(issue) == ["preview repeats the subject"]
 
