@@ -427,7 +427,7 @@ def test_no_connection_says_the_server_is_not_running_and_how_to_start_it() -> N
 
 
 def test_no_connection_names_the_url_that_was_tried() -> None:
-    assert "http://localhost:4999" in no_server_message("http://localhost:4999")  # Claude's case
+    assert "http://localhost:4999" in no_server_message("http://localhost:4999")  # Claude's case, confirmed by Aimon
 
 
 def test_no_api_url_uses_the_practice_server() -> None:
