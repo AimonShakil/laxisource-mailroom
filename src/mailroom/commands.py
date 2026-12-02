@@ -7,12 +7,14 @@ import httpx
 
 from mailroom.dates import next_send
 from mailroom.issue import Issue, check_issue, read_issue
+from mailroom.report import read_sent, send_report
 from mailroom.send import (
     api_base,
     build_plan,
     issue_name,
     no_server_message,
     send_all,
+    sent_json,
     timeout_message,
     write_dry_run,
 )
@@ -27,6 +29,7 @@ from mailroom.subscribers import (
 
 SUBSCRIBERS_PATH = "data/subscribers.csv"
 PLAN_PATH = "outbox/plan.json"
+SENT_PATH = "outbox/sent.json"
 
 
 def get_option(args: list[str], name: str) -> str:
@@ -94,19 +97,43 @@ def send_issue(issue_path: str, issue: Issue, subscribers: list[Subscriber], run
     plan = build_plan(issue, subscribers)
     base = api_base(os.environ.get("RESEND_API_URL"))  # the environment is outside the program, so only commands reads it
     try:
-        notes = send_all(plan, base, issue_name(issue_path))
+        result = send_all(plan, base, issue_name(issue_path))
     except httpx.ConnectError:
         print(no_server_message(base))
         sys.exit(2)  # nothing can be sent
     except httpx.TimeoutException:
         print(timeout_message(base))
         sys.exit(2)  # nothing more can be sent
+    notes = result.notes
+    try:
+        Path(SENT_PATH).write_text(sent_json(result.sent), encoding="utf-8")
+    except FileNotFoundError:
+        print("No outbox/ folder to write " + SENT_PATH + " in. Make it with: mkdir outbox")
     for note in notes:
         print(note)
     sent = str(len(plan) - len(notes))
     print("Sent " + sent + " of " + str(len(plan)) + " emails to " + base + " (run date " + run_date.isoformat() + ").")
     if notes:
         sys.exit(1)  # some emails were refused
+
+
+def show_report() -> None:
+    """Prints how many emails each group got in the last send, then every failure."""
+    try:
+        sent = read_sent(Path(SENT_PATH).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print("No " + SENT_PATH + " yet. Send an issue first: uv run mailroom send issues/issue-01.md")
+        sys.exit(2)  # nothing to report on
+    except ValueError as error:
+        print(SENT_PATH + " is not in the shape send writes: " + str(error))
+        sys.exit(2)  # the whole file cannot be used
+    result = load_subscribers(SUBSCRIBERS_PATH)
+    if result is None:
+        sys.exit(2)  # the whole file cannot be used
+    for line in send_report(sent, result.subscribers):
+        print(line)
+    if len([e for e in sent if e.status != 200]) > 0:
+        sys.exit(1)  # some emails failed
 
 
 def main() -> None:
@@ -183,8 +210,11 @@ def main() -> None:
             sys.exit(1)  # the issue fails a rule
         count = str(len(result.subscribers))
         print("Dry run: " + count + " emails planned in " + PLAN_PATH + " (run date " + run_date.isoformat() + "). Nothing was sent.")
+    elif command == "report":
+        show_report()
     else:
         print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
         print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom report")

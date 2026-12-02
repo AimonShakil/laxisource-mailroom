@@ -80,10 +80,11 @@ Update this table as new lessons are finished.
 | extra | Timing and limiting async calls | `import time`; `time.perf_counter()` gives a number of seconds (a `float`) to measure with: `start = time.perf_counter()`, then `time.perf_counter() - start` is how long the work took; `time.sleep(0.3)` blocks everything, while `await asyncio.sleep(0.3)` lets other async calls run during the wait; `gate = asyncio.Semaphore(2)` is a gate that lets at most 2 calls through at once; `async with gate:` waits for a free place, runs the lines under it, and frees the place when the block ends, so `asyncio.gather` over 6 calls still runs only 2 at a time; `max(a, b)` gives the larger value (`max(10, 3, 8)` is `10`), so `most = max(most, now)` keeps a running record in one line instead of an `if` (ruff's `PLR1730` asks for it) |
 | extra | The resend SDK and bare `raise` | `import resend` (added with `uv add resend`); settings live on the package itself: `resend.api_key`, `resend.api_url`; **the SDK's own default address is the real `https://api.resend.com`**, so always set `resend.api_url = api_base(os.environ.get("RESEND_API_URL"))` to keep the practice server as the default; `resend.Emails.send(params)` sends one email; `params` is a `resend.Emails.SendParams` (a **TypedDict**: a dict whose keys and their types are fixed, named here, not taught yet); a refusal is **raised**, not returned: `from resend.exceptions import ResendError`, `except ResendError as error:`, then `error.code` (the status, turn it into an `int` with `int(error.code)`), `error.message` (the server's words) and `error.error_type` (`"HttpClientError"`, with code `500`, for both no connection and a timeout); the SDK never retries and does not check the reply's shape, so our retry rule (what can succeed later, `RETRY_WAITS`) and our `SentReply` check stay; its own deadline is 30 seconds a try, so set ours with `resend.default_http_client = resend.RequestsClient(timeout=int(SEND_TIMEOUT))`; the idempotency key goes in as `resend.Emails.send(params, {"idempotency_key": key})`; a bare **`raise`** inside an `except` block sends the same error on, unchanged (ruff prefers it to `raise error`) |
 | extra | Retries and idempotency keys | retry only what can succeed later: no connection (`httpx.ConnectError`), a timeout (`httpx.TimeoutException`, raised when no answer comes within `timeout=`), a `429` or a `5xx`; `for wait in waits:` tries, then `time.sleep(wait)`, then one last try whose answer or error is final, so `len(waits) + 1` tries in all; `httpx.post(url, json=..., headers={...}, timeout=5.0)` sends headers and sets a deadline for that call; an **idempotency key** is a name for one send: the server keeps the first answer for that key, so the same key twice sends one email and gives back the same id, and the same key with a different email gets `409` (`invalid_idempotent_request`); `Path("issues/issue-01.md").stem` is the file name without its folder or `.md` (`"issue-01"`) |
+| extra | Reading JSON | `json.loads(text)` turns JSON text back into dicts and lists (the opposite of `json.dumps`): `true` becomes `True`, numbers become `int`, so `200 + 1` is `201`; the text itself is still a `str`, so `text["emails"]` raises `TypeError: string indices must be integers`; validate what `json.loads` gives with a Pydantic model (`SentFile.model_validate(json.loads(text))`); text that is not JSON raises a `ValueError` |
 
 **Not covered yet (do not use without teaching first):** `open()`,
 `.splitlines()`, the `csv` module, `datetime` (time of day, time zones),
-`json.loads`, Pydantic's `model_dump`, `enumerate()`, `continue`, plain
+Pydantic's `model_dump`, `enumerate()`, `continue`, plain
 (non-async) `with`, writing our own generators, context managers or decorators,
 and anything later (14.10 onward).
 `os.environ` is in the project only as `os.environ.get("RESEND_API_URL")` in `commands.py`; ask before reading any other variable (an API key needs the `.env` lesson first).
@@ -136,13 +137,14 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── dates.py                  # next_send: first Monday of next month
 │       ├── checks.py                 # one check per email rule, each takes one Issue field (check_subject so far)
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
-│       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all)
+│       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all, writes sent.json)
+│       ├── report.py                 # read outbox/sent.json; how many each group got, and every failure
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
 ├── docs/
 │   └── email-rules.md                # the rules every issue must follow
-├── outbox/                           # plan.json from send --dry-run (git ignores it)
+├── outbox/                           # plan.json from send --dry-run, sent.json from send (git ignores it)
 ├── issues/
 │   └── issue-01.md                   # newsletter issues, one file each
 └── tests/
@@ -159,6 +161,7 @@ uv run mailroom subscribers --since-days 30 --run-date 2026-11-20  # + how many 
 uv run mailroom next-send --run-date 2026-11-20                    # first Monday of next month
 uv run mailroom send issues/issue-01.md --dry-run --run-date 2026-12-07  # check, then write outbox/plan.json; sends nothing
 uv run mailroom send issues/issue-01.md --run-date 2026-12-07            # check, then send every email to the practice server (localhost:4000)
+uv run mailroom report                                            # after a send: how many each group got, and any failures
 RESEND_API_URL=http://localhost:4999 uv run mailroom send issues/issue-01.md  # send to another address (default http://localhost:4000)
 uv run pytest                     # tests (add -v to see each test by name)
 uv run pyright                    # type checker, strict mode
@@ -185,7 +188,7 @@ Before saying any change is done, all three checks must pass:
   `date.today()`, and only when `--run-date` was not given.
 - Keep functions small and pure where possible.
 - **One module per job** in `src/mailroom/`: subscribers, dates, checks,
-  issue (the newsletter issue), send (the send plan), commands. New code goes in the module whose job it is; a new job gets a
+  issue (the newsletter issue), send (the send plan), report (what the last send did), commands. New code goes in the module whose job it is; a new job gets a
   new module.
 - **Pass `Subscriber` and `Issue` objects around, never raw rows or raw
   text.** Raw text is turned into objects once, where it enters the program
@@ -229,8 +232,13 @@ Before saying any change is done, all three checks must pass:
 
 ## 8. Git workflow
 
-- Remote: public GitHub repo `AimonShakil/laxisource-mailroom`, branch
-  `main`. Do not create new repos or branches.
+- Remote: public GitHub repo `AimonShakil/laxisource-mailroom`, default
+  branch `main`. Do not create new repos.
+- **Every change goes on a branch and arrives as a pull request.** Never
+  commit straight to `main`: start each change with `git switch -c <name>`,
+  push the branch, and open a pull request with `gh pr create` that says
+  what changed, why, and how it was tested. The agent never merges a pull
+  request; Aimon reviews and merges.
 - Small commits with clear messages. Check `git status` and `git diff`
   before committing.
 - Commit and push after every step (once the three checks pass).
