@@ -135,13 +135,15 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── __init__.py               # marks the folder as a package (empty)
 │       ├── subscribers.py            # Subscriber model; read the CSV (good rows + Problems), import report, count, list, summary, joined since
 │       ├── dates.py                  # next_send: first Monday of next month
-│       ├── checks.py                 # one check per email rule, each takes one Issue field (check_subject so far)
+│       ├── checks.py                 # one check per email rule (check_subject; check_preview also takes the subject)
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
 │       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all, writes sent.json)
 │       ├── report.py                 # read outbox/sent.json; how many each group got, and every failure
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
+├── .github/
+│   └── pull_request_template.md      # What changed, Why, Evidence, Risk
 ├── docs/
 │   └── email-rules.md                # the rules every issue must follow
 ├── outbox/                           # plan.json from send --dry-run, sent.json from send (git ignores it)
@@ -161,6 +163,7 @@ uv run mailroom subscribers --since-days 30 --run-date 2026-11-20  # + how many 
 uv run mailroom next-send --run-date 2026-11-20                    # first Monday of next month
 uv run mailroom send issues/issue-01.md --dry-run --run-date 2026-12-07  # check, then write outbox/plan.json; sends nothing
 uv run mailroom send issues/issue-01.md --run-date 2026-12-07            # check, then send every email to the practice server (localhost:4000)
+uv run mailroom check issues/issue-01.md                           # check the issue against docs/email-rules.md; sends nothing
 uv run mailroom report                                            # after a send: how many each group got, and any failures
 RESEND_API_URL=http://localhost:4999 uv run mailroom send issues/issue-01.md  # send to another address (default http://localhost:4000)
 uv run pytest                     # tests (add -v to see each test by name)
@@ -242,6 +245,11 @@ Before saying any change is done, all three checks must pass:
 - Small commits with clear messages. Check `git status` and `git diff`
   before committing.
 - Commit and push after every step (once the three checks pass).
+- **A pull request shows its evidence.** Fill in every section of
+  `.github/pull_request_template.md` (What changed, Why, Evidence, Risk).
+  Evidence is the real output of `uv run pytest`, `uv run pyright` and
+  `uv run mailroom check issues/issue-01.md`, pasted exactly as printed
+  from a run on the branch, never typed from memory or summarized.
 - Tag the end of each chapter (for example `ch13`).
 - The repo is **public**: never commit secrets, `.env` files or real
   personal data.
