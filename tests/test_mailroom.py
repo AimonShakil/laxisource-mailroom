@@ -287,35 +287,36 @@ def test_issue_without_greeting_reports_greeting_missing() -> None:
 
 
 # check_main_link: exactly one link written as [Button text](URL) (docs/email-rules.md, rule 4).
+# Proposed by Claude, answers confirmed by Aimon.
 
 
-def test_one_link_has_no_problems() -> None:  # Claude's case
+def test_one_link_has_no_problems() -> None:
     issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\n[Book a seat](https://example.com/book)")
     assert check_main_link(issue.links) == []
 
 
-def test_issue_01_main_link_has_no_problems() -> None:  # Claude's case
+def test_issue_01_main_link_has_no_problems() -> None:
     issue = read_issue("issues/issue-01.md")
     assert check_main_link(issue.links) == []
 
 
-def test_no_link_is_one_problem_missing() -> None:  # Claude's case
+def test_no_link_is_one_problem_missing() -> None:
     issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\nThe studio opens Monday.")
     assert check_main_link(issue.links) == ["missing"]
 
 
-def test_bare_url_without_button_text_is_missing() -> None:  # Claude's case
+def test_bare_url_without_button_text_is_missing() -> None:
     issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\nBook at https://example.com/book")
     assert check_main_link(issue.links) == ["missing"]
 
 
-def test_two_links_is_one_problem_more_than_one() -> None:  # Claude's case
+def test_two_links_is_one_problem_more_than_one() -> None:
     body = "[Book a seat](https://example.com/book)\n[Read more](https://example.com/more)"
     issue = parse_issue("Subject: S\nPreview: P\n\nHi {{first_name}},\n\n" + body)
     assert check_main_link(issue.links) == ["more than one (2 found)"]
 
 
-def test_issue_with_two_links_reports_main_link_more_than_one() -> None:  # Claude's case
+def test_issue_with_two_links_reports_main_link_more_than_one() -> None:
     body = "[Book a seat](https://example.com/book)\n[Read more](https://example.com/more)"
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step\n\nHi {{first_name}},\n\n" + body)
     assert check_issue(issue) == ["main link more than one (2 found)"]
