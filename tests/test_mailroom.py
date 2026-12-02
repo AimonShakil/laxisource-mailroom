@@ -243,39 +243,40 @@ def test_issue_with_long_preview_reports_preview_too_long() -> None:
 
 
 # check_greeting: the body's first line greets the reader with {{first_name}} (docs/email-rules.md, rule 3).
+# Proposed by Claude, answers confirmed by Aimon.
 
 
-def test_greeting_with_first_name_has_no_problems() -> None:  # Claude's case
+def test_greeting_with_first_name_has_no_problems() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{first_name}},\n\nThe studio opens.")
     assert check_greeting(issue.body) == []
 
 
-def test_issue_01_greeting_has_no_problems() -> None:  # Claude's case
+def test_issue_01_greeting_has_no_problems() -> None:
     issue = read_issue("issues/issue-01.md")
     assert check_greeting(issue.body) == []
 
 
-def test_greeting_without_first_name_is_one_problem_missing() -> None:  # Claude's case
+def test_greeting_without_first_name_is_one_problem_missing() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nThe studio opens.")
     assert check_greeting(issue.body) == ["missing"]
 
 
-def test_empty_body_is_one_problem_missing() -> None:  # Claude's case
+def test_empty_body_is_one_problem_missing() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi")
     assert check_greeting(issue.body) == ["missing"]
 
 
-def test_first_name_only_later_in_the_body_is_missing() -> None:  # Claude's case
+def test_first_name_only_later_in_the_body_is_missing() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi there,\n\nSee you soon, {{first_name}}.")
     assert check_greeting(issue.body) == ["missing"]
 
 
-def test_first_name_with_spaces_inside_the_braces_is_missing() -> None:  # Claude's case
+def test_first_name_with_spaces_inside_the_braces_is_missing() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Hi\n\nHi {{ first_name }},")
     assert check_greeting(issue.body) == ["missing"]
 
 
-def test_issue_without_greeting_reports_greeting_missing() -> None:  # Claude's case
+def test_issue_without_greeting_reports_greeting_missing() -> None:
     issue = parse_issue("Subject: Studio opens Monday\nPreview: Built step by step\n\nHi there,")
     assert check_issue(issue) == ["greeting missing"]
 
