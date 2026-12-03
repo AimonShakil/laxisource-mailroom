@@ -267,7 +267,7 @@ Before saying any change is done, all three checks must pass:
   `uv run mailroom check issues/issue-01.md`, pasted exactly as printed
   from a run on the branch, never typed from memory or summarized.
 - **`.github/CODEOWNERS` flags the risky paths** (`AGENTS.md`, `REVIEW.md`,
-  the workflows, `pyproject.toml`, `send.py`, `tests/`, and CODEOWNERS
+  the workflows, `pyproject.toml`, `send.py`, `.claude/settings.json`, `tests/`, and CODEOWNERS
   itself) as Aimon's. A code owner review is **not** required on `main`:
   pull requests are opened as Aimon, and nobody can approve their own.
 - **A reviewer reads [REVIEW.md](REVIEW.md)** before merging: the rules no
