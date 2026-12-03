@@ -769,3 +769,15 @@ def test_saved_issue_path_refuses_text_that_is_not_json() -> None:
     except ValueError:
         refused = True
     assert refused
+
+
+def test_saved_issue_path_gives_an_email_in_a_campaign_emails_folder() -> None:
+    # Claude's case: the studio keeps emails in campaigns/<name>/emails/
+    text = '{"tool_name": "Write", "tool_input": {"file_path": "/home/me/mailroom/campaigns/test/emails/welcome.md", "content": "x"}}'
+    assert saved_issue_path(text) == "/home/me/mailroom/campaigns/test/emails/welcome.md"
+
+
+def test_saved_issue_path_skips_a_campaign_file_outside_emails() -> None:
+    # Claude's case
+    text = '{"tool_name": "Write", "tool_input": {"file_path": "campaigns/test/brief.md", "content": "x"}}'
+    assert saved_issue_path(text) is None
