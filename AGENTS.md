@@ -130,6 +130,8 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── CLAUDE.md                         # only imports AGENTS.md
 ├── REVIEW.md                         # what a reviewer checks, rules no test can catch first
 ├── README.md
+├── .claude/
+│   └── settings.json                 # PreToolUse hook: runs `mailroom guard` before any send-email / send-batch-emails call
 ├── pyproject.toml                    # project + tool config
 ├── uv.lock                           # locked dependency versions (commit it)
 ├── .python-version                   # 3.14
