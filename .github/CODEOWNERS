@@ -1,0 +1,22 @@
+# Files where a green check can still hide a bad change.
+# GitHub marks these as owned by Aimon on every pull request that touches them.
+# A code owner review is NOT required on main: one person cannot approve
+# their own pull request, so requiring it would block every merge.
+# These paths flag a careful read; they do not block.
+
+# The rules, and the reviewer's checklist
+/AGENTS.md              @AimonShakil
+/REVIEW.md              @AimonShakil
+
+# What CI runs, and the tool settings and dependencies it runs with
+/.github/workflows/     @AimonShakil
+/pyproject.toml         @AimonShakil
+
+# The code that really sends email
+/src/mailroom/send.py   @AimonShakil
+
+# The tests: only Aimon decides the expected answers
+/tests/                 @AimonShakil
+
+# This file, so no pull request can quietly remove an owner
+/.github/CODEOWNERS     @AimonShakil

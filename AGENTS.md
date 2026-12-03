@@ -144,6 +144,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
 ├── .github/
+│   ├── CODEOWNERS                    # paths that flag Aimon's careful review (not required)
 │   ├── pull_request_template.md      # What changed, Why, Evidence, Risk
 │   └── workflows/checks.yml          # CI on every pull request: sync, pytest, pyright, ruff, mailroom check
 ├── docs/
@@ -258,6 +259,10 @@ Before saying any change is done, all three checks must pass:
   Evidence is the real output of `uv run pytest`, `uv run pyright` and
   `uv run mailroom check issues/issue-01.md`, pasted exactly as printed
   from a run on the branch, never typed from memory or summarized.
+- **`.github/CODEOWNERS` flags the risky paths** (`AGENTS.md`, `REVIEW.md`,
+  the workflows, `pyproject.toml`, `send.py`, `tests/`, and CODEOWNERS
+  itself) as Aimon's. A code owner review is **not** required on `main`:
+  pull requests are opened as Aimon, and nobody can approve their own.
 - **A reviewer reads [REVIEW.md](REVIEW.md)** before merging: the rules no
   test can catch come first, then the checks CI runs.
 - Tag the end of each chapter (for example `ch13`).
