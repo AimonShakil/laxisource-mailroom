@@ -48,8 +48,13 @@ an issue, and sends it to a practice mail server.
 
 **Project steps done:** Section C, *Talk to a service* (steps 14 to 18), and
 *Ship like a team* (steps 19 to 24), and Section D, *Into your studio*,
-step 25 (the save-time check hook, `mailroom check-hook`). **Now on:**
-Section D, step 26.
+steps 25 and 26 (the save-time check hook, `mailroom check-hook`, which
+also checks emails in `campaigns/<name>/emails/`). **Now on:** Section D,
+step 27.
+
+**Predictions:** done for every project step so far (up to and including
+step 26). Every piece of code used up to here has been predicted, run and
+checked.
 
 Update this table as new lessons are finished.
 
