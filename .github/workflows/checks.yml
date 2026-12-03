@@ -1,0 +1,33 @@
+# Runs on every pull request. A merge into main needs this "checks" job to pass.
+name: checks
+
+on:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: uv sync
+        run: uv sync
+
+      - name: pytest
+        run: uv run pytest -v
+
+      - name: pyright
+        run: uv run pyright
+
+      - name: ruff
+        run: uv run ruff check
+
+      # Every issue must pass every rule in docs/email-rules.md
+      - name: mailroom check (every issue)
+        run: |
+          for issue in issues/*.md; do
+            echo "== $issue"
+            uv run mailroom check "$issue"
+          done

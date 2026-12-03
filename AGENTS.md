@@ -143,7 +143,8 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── data/
 │   └── subscribers.csv               # fake subscribers (@example.com only)
 ├── .github/
-│   └── pull_request_template.md      # What changed, Why, Evidence, Risk
+│   ├── pull_request_template.md      # What changed, Why, Evidence, Risk
+│   └── workflows/checks.yml          # CI on every pull request: sync, pytest, pyright, ruff, mailroom check
 ├── docs/
 │   └── email-rules.md                # the rules every issue must follow
 ├── outbox/                           # plan.json from send --dry-run, sent.json from send (git ignores it)
@@ -242,6 +243,12 @@ Before saying any change is done, all three checks must pass:
   push the branch, and open a pull request with `gh pr create` that says
   what changed, why, and how it was tested. The agent never merges a pull
   request; Aimon reviews and merges.
+- **The checks must pass before a merge.** Every pull request runs
+  `.github/workflows/checks.yml` on GitHub (`uv sync`, `pytest`,
+  `pyright`, `ruff check`, and `mailroom check` on every file in
+  `issues/`). `main` is protected: nothing reaches it without a pull
+  request whose `checks` job has passed. A red check is read and fixed,
+  never skipped.
 - Small commits with clear messages. Check `git status` and `git diff`
   before committing.
 - Commit and push after every step (once the three checks pass).
