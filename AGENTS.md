@@ -47,8 +47,9 @@ an issue, and sends it to a practice mail server.
 **Covered so far: up to and including Lesson 14.10.**
 
 **Project steps done:** Section C, *Talk to a service* (steps 14 to 18), and
-*Ship like a team* (steps 19 to 24). **Now on:** Section D, *Into your
-studio*, step 25.
+*Ship like a team* (steps 19 to 24), and Section D, *Into your studio*,
+step 25 (the save-time check hook, `mailroom check-hook`). **Now on:**
+Section D, step 26.
 
 Update this table as new lessons are finished.
 
