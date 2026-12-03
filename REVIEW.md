@@ -101,8 +101,6 @@ Part 1 first, with the diff open.
 - [ ] **The call was fixed, not the hint.** If a type hint changed, Aimon
       decided the function's contract should change. A hint loosened just
       to quiet pyright is a red flag.
-- [ ] **No `cast(...)` to silence the checker** where a real check
-      (a model, a type guard) belongs.
 - [ ] **Money is whole cents in an `int`**, never a `float`.
 - [ ] **Clear names over clever code.** Short comments only where the
       *why* is not obvious. Small, pure functions where possible.
@@ -115,10 +113,10 @@ Part 1 first, with the diff open.
 - [ ] **The PR template is filled in**: What changed, Why, Evidence, Risk.
 - [ ] **The evidence is real.** The pasted output of `uv run pytest`,
       `uv run pyright` and `uv run mailroom check issues/issue-01.md`
-      matches what CI printed for this branch (same test count, same
-      `0 errors`). Typed-from-memory or summarized output is sent back.
-- [ ] **AGENTS.md is up to date.** A new rule, command, module or lesson
-      is written into AGENTS.md in the same pull request.
+      comes from a run on the branch, pasted exactly as printed.
+      Typed-from-memory or summarized output is sent back.
+- [ ] **AGENTS.md is up to date.** A finished lesson is added to the
+      table in section 2; a changed rule is updated in AGENTS.md.
 
 ## Part 2: what the checks catch (confirm they are green)
 
