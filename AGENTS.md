@@ -136,7 +136,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 ├── REVIEW.md                         # what a reviewer checks, rules no test can catch first
 ├── README.md
 ├── .claude/
-│   └── settings.json                 # PreToolUse hook: runs `mailroom guard` before any send-email / send-batch-emails call
+│   └── settings.json                 # PreToolUse hook: `mailroom guard` before any send-email / send-batch-emails call; PostToolUse hook: `mailroom check-hook` after every Write / Edit
 ├── pyproject.toml                    # project + tool config
 ├── uv.lock                           # locked dependency versions (commit it)
 ├── .python-version                   # 3.14
@@ -149,6 +149,7 @@ faith**. Every claim is checked by running code, tests or the type checker.
 │       ├── issue.py                  # Issue class (subject, preview, body, links, personalize); read_issue; check_issue
 │       ├── send.py                   # the send plan (build_plan, write_dry_run) and the real send to the practice server (send_all, writes sent.json)
 │       ├── guard.py                  # mailroom guard: block a hook's send-email / send-batch-emails call to any address outside @example.com / @resend.dev
+│       ├── savecheck.py              # mailroom check-hook: find the issues/*.md file a Write / Edit call just saved
 │       ├── report.py                 # read outbox/sent.json; how many each group got, and every failure
 │       └── commands.py               # the command line: main(), get_option, pick_run_date
 ├── data/
@@ -180,6 +181,7 @@ uv run mailroom check issues/issue-01.md                           # check the i
 uv run mailroom report                                            # after a send: how many each group got, and any failures
 uv run mailroom report --subscribers data/new-signups.csv         # --subscribers F works on subscribers, send and report
 echo '{"tool_name": "send-email", "tool_input": {"to": ["delivered@resend.dev"]}}' | uv run mailroom guard  # exit 0 lets the call through, 2 blocks it
+echo '{"tool_name": "Write", "tool_input": {"file_path": "issues/issue-01.md"}}' | uv run mailroom check-hook  # exit 2 shows Claude every problem in a saved issue
 RESEND_API_URL=http://localhost:4999 uv run mailroom send issues/issue-01.md  # send to another address (default http://localhost:4000)
 uv run pytest                     # tests (add -v to see each test by name)
 uv run pyright                    # type checker, strict mode
@@ -206,7 +208,7 @@ Before saying any change is done, all three checks must pass:
   `date.today()`, and only when `--run-date` was not given.
 - Keep functions small and pure where possible.
 - **One module per job** in `src/mailroom/`: subscribers, dates, checks,
-  issue (the newsletter issue), send (the send plan), report (what the last send did), guard (the hook's recipient check), commands. New code goes in the module whose job it is; a new job gets a
+  issue (the newsletter issue), send (the send plan), report (what the last send did), guard (the hook's recipient check), savecheck (the hook's saved-issue check), commands. New code goes in the module whose job it is; a new job gets a
   new module.
 - **Pass `Subscriber` and `Issue` objects around, never raw rows or raw
   text.** Raw text is turned into objects once, where it enters the program

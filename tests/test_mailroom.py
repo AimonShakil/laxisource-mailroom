@@ -14,6 +14,7 @@ from mailroom.dates import next_send
 from mailroom.guard import guard_reasons
 from mailroom.issue import check_issue, parse_issue, read_issue
 from mailroom.report import SentEmail, read_sent, send_report
+from mailroom.savecheck import saved_issue_path
 from mailroom.send import (
     RETRY_WAITS,
     api_base,
@@ -727,3 +728,44 @@ def test_subscribers_path_gives_the_subscribers_option() -> None:
 def test_subscribers_path_defaults_to_the_main_file() -> None:
     # Claude's case
     assert subscribers_path(["mailroom", "report"]) == "data/subscribers.csv"
+
+
+# mailroom check-hook: after Claude writes or edits a file, find the issue file it saved (if any).
+def test_saved_issue_path_gives_a_written_issue_file() -> None:
+    # Claude's case
+    text = '{"tool_name": "Write", "tool_input": {"file_path": "/home/me/mailroom/issues/issue-02.md", "content": "x"}}'
+    assert saved_issue_path(text) == "/home/me/mailroom/issues/issue-02.md"
+
+
+def test_saved_issue_path_gives_an_edited_issue_file() -> None:
+    # Claude's case
+    text = '{"tool_name": "Edit", "tool_input": {"file_path": "issues/issue-01.md", "old_string": "a", "new_string": "b"}}'
+    assert saved_issue_path(text) == "issues/issue-01.md"
+
+
+def test_saved_issue_path_skips_a_file_outside_issues() -> None:
+    # Claude's case
+    text = '{"tool_name": "Write", "tool_input": {"file_path": "/home/me/mailroom/docs/email-rules.md", "content": "x"}}'
+    assert saved_issue_path(text) is None
+
+
+def test_saved_issue_path_skips_a_file_in_issues_that_is_not_markdown() -> None:
+    # Claude's case
+    text = '{"tool_name": "Write", "tool_input": {"file_path": "issues/notes.txt", "content": "x"}}'
+    assert saved_issue_path(text) is None
+
+
+def test_saved_issue_path_skips_a_tool_without_a_file() -> None:
+    # Claude's case
+    text = '{"tool_name": "Bash", "tool_input": {"command": "ls"}}'
+    assert saved_issue_path(text) is None
+
+
+def test_saved_issue_path_refuses_text_that_is_not_json() -> None:
+    # Claude's case
+    refused = False
+    try:
+        saved_issue_path("not json")
+    except ValueError:
+        refused = True
+    assert refused
