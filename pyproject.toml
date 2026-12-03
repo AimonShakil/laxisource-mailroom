@@ -1,6 +1,6 @@
 [project]
 name = "laxisource-mailroom"
-version = "1.2.0"
+version = "1.2.1"
 description = "Laxisource mailroom: a learning project for programming fundamentals (PRIMM-AI+)."
 readme = "README.md"
 authors = [
