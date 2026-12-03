@@ -9,6 +9,7 @@ from mailroom.dates import next_send
 from mailroom.guard import guard_reasons
 from mailroom.issue import Issue, check_issue, read_issue
 from mailroom.report import read_sent, send_report
+from mailroom.savecheck import saved_issue_path
 from mailroom.send import (
     api_base,
     build_plan,
@@ -154,6 +155,31 @@ def run_guard() -> None:
         sys.exit(2)  # the hook blocks the tool call and shows Claude these reasons
 
 
+def run_check_hook() -> None:
+    """Reads a Claude Code PostToolUse hook's tool call from standard input. When Claude has just
+    saved an issue file, checks it: exit 2 shows Claude every problem, exit 0 means nothing to report."""
+    text = sys.stdin.read()
+    try:
+        issue_path = saved_issue_path(text)
+    except ValueError as error:
+        print("mailroom check-hook could not read the tool call: " + str(error), file=sys.stderr)
+        sys.exit(2)
+    if issue_path is None:
+        return  # not an issue file, nothing to check
+    try:
+        issue = read_issue(issue_path)
+    except FileNotFoundError:
+        print("mailroom check-hook found no issue at " + issue_path + " to check.", file=sys.stderr)
+        sys.exit(2)
+    problems = check_issue(issue)
+    for problem in problems:
+        print(issue_path + ": " + problem, file=sys.stderr)
+    if problems:
+        # The hook shows Claude these lines: the rules are not Claude's to bend, so it asks.
+        print("This issue breaks docs/email-rules.md. Stop and ask the user what to do; do not change it on your own.", file=sys.stderr)
+        sys.exit(2)
+
+
 def show_report(path: str) -> None:
     """Prints how many emails each group got in the last send, then every failure."""
     try:
@@ -254,6 +280,8 @@ def main() -> None:
         show_report(subscribers_path(sys.argv))
     elif command == "guard":
         run_guard()
+    elif command == "check-hook":
+        run_check_hook()
     else:
         print("Usage: uv run mailroom subscribers [--subscribers F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
@@ -262,3 +290,4 @@ def main() -> None:
         print("       uv run mailroom check <issue>")
         print("       uv run mailroom report [--subscribers F]")
         print("       uv run mailroom guard  (reads a Claude Code hook's tool call from standard input)")
+        print("       uv run mailroom check-hook  (checks the issue file a Claude Code hook says was saved)")
