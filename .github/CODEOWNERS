@@ -15,6 +15,9 @@
 # The code that really sends email
 /src/mailroom/send.py   @AimonShakil
 
+# The hook that decides which sends are blocked
+/.claude/settings.json  @AimonShakil
+
 # The tests: only Aimon decides the expected answers
 /tests/                 @AimonShakil
 

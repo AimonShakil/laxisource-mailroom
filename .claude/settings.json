@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(mcp__.+__)?(send-email|send-batch-emails)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run mailroom guard",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "mailroom guard: checking recipients"
+          }
+        ]
+      }
+    ]
+  }
+}
