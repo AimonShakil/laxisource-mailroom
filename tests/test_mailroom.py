@@ -9,8 +9,9 @@ from mailroom.checks import (
     check_preview,
     check_subject,
 )
-from mailroom.commands import get_option, pick_run_date
+from mailroom.commands import get_option, pick_run_date, subscribers_path
 from mailroom.dates import next_send
+from mailroom.guard import guard_reasons
 from mailroom.issue import check_issue, parse_issue, read_issue
 from mailroom.report import SentEmail, read_sent, send_report
 from mailroom.send import (
@@ -697,3 +698,32 @@ def test_read_sent_refuses_an_entry_without_a_status() -> None:
     except ValueError:
         refused = True
     assert refused  # Claude's case, confirmed by Aimon
+
+
+# mailroom guard: reads a Claude Code hook's tool call (JSON text) and checks every to, cc and bcc.
+def test_guard_blocks_a_real_address_with_a_reason() -> None:
+    text = '{"tool_name": "send-email", "tool_input": {"to": ["sara.ali@gmail.com"], "subject": "Hi"}}'
+    # Claude's case: the exact wording of the reason
+    assert guard_reasons(text) == [
+        "to: sara.ali@gmail.com is not a practice address. Only @example.com and @resend.dev may get email."
+    ]
+
+
+def test_guard_lets_a_practice_address_through() -> None:
+    text = '{"tool_name": "send-email", "tool_input": {"to": ["delivered@resend.dev"], "subject": "Hi"}}'
+    assert guard_reasons(text) == []
+
+
+def test_guard_lets_another_tool_through() -> None:
+    text = '{"tool_name": "Bash", "tool_input": {"command": "ls"}}'
+    assert guard_reasons(text) == []
+
+
+def test_subscribers_path_gives_the_subscribers_option() -> None:
+    # Claude's case
+    assert subscribers_path(["mailroom", "report", "--subscribers", "data/new.csv"]) == "data/new.csv"
+
+
+def test_subscribers_path_defaults_to_the_main_file() -> None:
+    # Claude's case
+    assert subscribers_path(["mailroom", "report"]) == "data/subscribers.csv"

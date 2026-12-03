@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 
 from mailroom.dates import next_send
+from mailroom.guard import guard_reasons
 from mailroom.issue import Issue, check_issue, read_issue
 from mailroom.report import read_sent, send_report
 from mailroom.send import (
@@ -40,6 +41,11 @@ def get_option(args: list[str], name: str) -> str:
             return args[i + 1]
         i += 1
     return ""
+
+
+def subscribers_path(args: list[str]) -> str:
+    """Promise: the file after --subscribers in args, or the main subscriber file."""
+    return get_option(args, "--subscribers") or SUBSCRIBERS_PATH
 
 
 def pick_run_date(args: list[str]) -> date:
@@ -133,7 +139,22 @@ def check_only(issue_path: str) -> None:
     print(issue_path + ": no problems")
 
 
-def show_report() -> None:
+def run_guard() -> None:
+    """Reads a Claude Code hook's tool call from standard input. Exit 2 blocks the call, exit 0 lets it through."""
+    text = sys.stdin.read()
+    try:
+        reasons = guard_reasons(text)
+    except ValueError as error:
+        # A call we cannot read is blocked, never let through.
+        print("mailroom guard could not read the tool call, so it is blocked: " + str(error), file=sys.stderr)
+        sys.exit(2)
+    for reason in reasons:
+        print(reason, file=sys.stderr)
+    if reasons:
+        sys.exit(2)  # the hook blocks the tool call and shows Claude these reasons
+
+
+def show_report(path: str) -> None:
     """Prints how many emails each group got in the last send, then every failure."""
     try:
         sent = read_sent(Path(SENT_PATH).read_text(encoding="utf-8"))
@@ -143,7 +164,7 @@ def show_report() -> None:
     except ValueError as error:
         print(SENT_PATH + " is not in the shape send writes: " + str(error))
         sys.exit(2)  # the whole file cannot be used
-    result = load_subscribers(SUBSCRIBERS_PATH)
+    result = load_subscribers(path)
     if result is None:
         sys.exit(2)  # the whole file cannot be used
     for line in send_report(sent, result.subscribers):
@@ -159,7 +180,7 @@ def main() -> None:
     if len(sys.argv) > 1:
         command = sys.argv[1]
     if command == "subscribers":
-        path = get_option(sys.argv, "--file") or SUBSCRIBERS_PATH
+        path = get_option(sys.argv, "--file") or subscribers_path(sys.argv)
         since_days = get_option(sys.argv, "--since-days")
         # Check the run date at the edge, before anything is printed.
         run_date = run_date_or_stop(sys.argv)
@@ -205,11 +226,12 @@ def main() -> None:
         except FileNotFoundError:
             print("No issue at " + issue_path + ". Check the name and run again.")
             sys.exit(2)
-        result = load_subscribers(SUBSCRIBERS_PATH)
+        path = subscribers_path(sys.argv)
+        result = load_subscribers(path)
         if result is None:
             sys.exit(2)  # the whole file cannot be used
         if result.problems:
-            show_problems(result, SUBSCRIBERS_PATH)
+            show_problems(result, path)
             sys.exit(1)  # some rows are bad
         if "--dry-run" not in sys.argv:
             send_issue(issue_path, issue, result.subscribers, run_date)
@@ -229,11 +251,14 @@ def main() -> None:
     elif command == "check" and len(sys.argv) > 2:
         check_only(sys.argv[2])
     elif command == "report":
-        show_report()
+        show_report(subscribers_path(sys.argv))
+    elif command == "guard":
+        run_guard()
     else:
-        print("Usage: uv run mailroom subscribers [--file F] [--since-days N] [--run-date YYYY-MM-DD]")
+        print("Usage: uv run mailroom subscribers [--subscribers F] [--since-days N] [--run-date YYYY-MM-DD]")
         print("       uv run mailroom next-send [--run-date YYYY-MM-DD]")
         print("       uv run mailroom import <file> [--run-date YYYY-MM-DD]")
-        print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD]")
+        print("       uv run mailroom send <issue> [--dry-run] [--run-date YYYY-MM-DD] [--subscribers F]")
         print("       uv run mailroom check <issue>")
-        print("       uv run mailroom report")
+        print("       uv run mailroom report [--subscribers F]")
+        print("       uv run mailroom guard  (reads a Claude Code hook's tool call from standard input)")
